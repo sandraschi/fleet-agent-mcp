@@ -30,3 +30,7 @@ native/target/
 native/binaries/
 native/resources/*.exe
 
+
+# editor and agent backup files
+*.bak-*
+*.bak_*
