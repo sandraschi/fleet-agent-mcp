@@ -158,7 +158,7 @@ export function LoggerPage() {
 			{/* Log count */}
 			<p className="text-xs text-slate-500 mb-2 shrink-0">
 				{filtered.length} entries{filter !== "all" ? ` (level: ${filter})` : ""}
-				{esRef.current ? " Â· Live" : ""}
+				{esRef.current ? " · Live" : ""}
 			</p>
 
 			{/* Log list */}

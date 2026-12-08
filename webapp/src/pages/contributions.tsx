@@ -126,8 +126,8 @@ function FindingsReport({
 						</span>
 					</div>
 					<p className="text-slate-500 mt-1">
-						{f.analysis.tractability} Â·{" "}
-						{(f.analysis.confidence * 100).toFixed(0)}% conf Â·{" "}
+						{f.analysis.tractability} ·{" "}
+						{(f.analysis.confidence * 100).toFixed(0)}% conf ·{" "}
 						{f.age_signal.quadrant}
 					</p>
 					<p className="text-slate-600 mt-1">{f.analysis.reasoning}</p>
@@ -462,7 +462,7 @@ function FindWorkPanel({ onActed }: { onActed: () => void }) {
 								>
 									<p className="text-slate-200 text-xs font-medium">
 										{c.owner}/{c.repo}{" "}
-										<span className="text-slate-600">({c.stars}â˜…)</span>
+										<span className="text-slate-600">({c.stars}★)</span>
 									</p>
 									<p className="text-slate-500 text-xs mb-1.5">
 										{c.description}
