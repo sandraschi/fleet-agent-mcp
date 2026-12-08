@@ -443,7 +443,7 @@ export function ChatPage() {
 				{messages.length === 0 && (
 					<div className="flex flex-col items-center justify-center h-full text-slate-500">
 						<Bot className="w-12 h-12 mb-3 text-slate-700" />
-						<p className="text-sm">Chat with Fritz â€” your fleet agent</p>
+						<p className="text-sm">Chat with Fritz - your fleet agent</p>
 						<p className="text-xs text-slate-600 mt-1">
 							Personality: {personality.name}
 						</p>

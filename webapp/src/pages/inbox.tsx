@@ -115,7 +115,7 @@ export function InboxPage() {
 			{!loading && !error && hubError && (
 				<div className="flex items-center gap-2 border border-amber-800 rounded-lg bg-amber-950/30 p-3 text-sm text-amber-300">
 					<AlertCircle className="w-4 h-4 shrink-0" />
-					Hub unreachable ({hubError}) â€” showing last poll result (may be
+					Hub unreachable ({hubError}) - showing last poll result (may be
 					empty).
 				</div>
 			)}
@@ -140,8 +140,8 @@ export function InboxPage() {
 							{m.subject || "(no subject)"}
 						</h3>
 						<p className="text-[10px] font-mono text-slate-500 mb-2">
-							{m.from_entity ?? "?"} â†’ {m.to_entity ?? "?"}
-							{m.created_at ? ` Â· ${m.created_at}` : ""}
+							{m.from_entity ?? "?"} → {m.to_entity ?? "?"}
+							{m.created_at ? ` · ${m.created_at}` : ""}
 						</p>
 						{m.body && (
 							<p className="text-sm text-slate-300 whitespace-pre-wrap leading-relaxed">

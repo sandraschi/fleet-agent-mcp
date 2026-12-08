@@ -233,7 +233,7 @@ export function ScriptsPage() {
 						);
 						setLlmAnalyze(spec.llm_analyze || "");
 					} catch {
-						/* JSON parse failed â€” keep raw content */
+						/* JSON parse failed - keep raw content */
 					}
 				}
 			} else {
@@ -484,7 +484,7 @@ export function ScriptsPage() {
 						{showGeneratePrompt && (
 							<div className="border-b border-slate-800 p-3 bg-slate-950/50">
 								<p className="text-[10px] text-amber-500 uppercase tracking-wider mb-2 flex items-center gap-1">
-									<Zap className="w-3 h-3" /> Generate with AI â€” describe what
+									<Zap className="w-3 h-3" /> Generate with AI - describe what
 									you want
 								</p>
 

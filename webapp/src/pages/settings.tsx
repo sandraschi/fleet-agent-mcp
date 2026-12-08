@@ -103,11 +103,11 @@ export function SettingsPage() {
 				if (data.models?.length) {
 					setTestResult({
 						ok: true,
-						msg: `Connected â€” ${data.models.length} models found`,
+						msg: `Connected - ${data.models.length} models found`,
 					});
 					setModels(data.models);
 				} else {
-					setTestResult({ ok: true, msg: "Connected â€” no models loaded" });
+					setTestResult({ ok: true, msg: "Connected - no models loaded" });
 				}
 			} else {
 				setTestResult({ ok: false, msg: "Connection failed" });
@@ -235,7 +235,7 @@ export function SettingsPage() {
 									}
 									className="w-full mt-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-fleet-500 outline-none"
 								>
-									<option value="">â€” select model â€”</option>
+									<option value="">- select model -</option>
 									{models.map((m) => (
 										<option key={m.name} value={m.name}>
 											{m.name} ({(m.size / 1e9).toFixed(1)} GB)

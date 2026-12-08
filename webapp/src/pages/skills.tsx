@@ -57,7 +57,7 @@ export function SkillsPage() {
 					<h2 className="text-xl font-bold text-white">Skills</h2>
 					<p className="text-sm text-slate-400" data-testid="skills-count">
 						{skills.length} learned skill{skills.length === 1 ? "" : "s"}
-						{notice ? ` â€” ${notice}` : ""}
+						{notice ? ` - ${notice}` : ""}
 					</p>
 				</div>
 				<div className="flex-1" />

@@ -227,7 +227,7 @@ function ScheduleBuilder({ recurrence, onChange }: ScheduleBuilderProps) {
 	const preview = useMemo(() => {
 		const parsedPreview = parseRecurrence(recurrence);
 		return parsedPreview
-			? `${parsedPreview.label} â€” ${parsedPreview.detail}`
+			? `${parsedPreview.label} - ${parsedPreview.detail}`
 			: "";
 	}, [recurrence]);
 
@@ -476,7 +476,7 @@ function ScheduleBuilder({ recurrence, onChange }: ScheduleBuilderProps) {
 				<div className="flex items-center gap-2 text-xs text-slate-500 bg-slate-950/50 rounded-lg px-3 py-2">
 					<Calendar className="w-3.5 h-3.5 text-fleet-400" />
 					<span className="font-mono text-fleet-400">{recurrence}</span>
-					<span className="text-slate-600">â€”</span>
+					<span className="text-slate-600">-</span>
 					<span>{preview}</span>
 				</div>
 			)}

@@ -63,7 +63,7 @@ export function Status() {
 			{error && (
 				<div className="flex items-center gap-2 border border-red-800 rounded-lg bg-red-950/50 p-3 text-sm text-red-300">
 					<AlertCircle className="w-4 h-4 shrink-0" />
-					{error} â€” start the backend first (
+					{error} - start the backend first (
 					<code className="text-red-200 bg-red-900/50 px-1 rounded">
 						.\start.ps1
 					</code>
@@ -86,7 +86,7 @@ export function Status() {
 						label="Active Workflow"
 						value={health.active_workflow ?? "none"}
 					/>
-					<StatCard label="Current Node" value={health.current_node ?? "â€”"} />
+					<StatCard label="Current Node" value={health.current_node ?? "-"} />
 					<StatCard
 						label="Pending Tasks"
 						value={String(health.tasks.pending)}
