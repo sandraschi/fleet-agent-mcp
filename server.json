@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.sandraschi/fleet-agent-mcp",
   "description": "Self-evolving AI agent: task orchestration, persistent memory, workflows, identity",
-  "version": "0.2.2",
+  "version": "0.3.1",
   "repository": {
     "url": "https://github.com/sandraschi/fleet-agent-mcp",
     "source": "github"
@@ -10,8 +10,8 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/sandraschi/fleet-agent-mcp/releases/download/v0.2.2/fleet-agent-mcp-v0.2.2.mcpb",
-      "fileSha256": "07ef2a7542b0665195b6beca133ace12b1dea856e2f06eec80146886d7d2ac1c",
+      "identifier": "https://github.com/sandraschi/fleet-agent-mcp/releases/download/v0.3.1/fleet-agent-mcp-v0.3.1.mcpb",
+      "fileSha256": "ef3f0ff2dcf0d0a42da8c1383a83567b009e99d8b30fca07dd62e87dc75cc3e4",
       "transport": {
         "type": "stdio"
       }
