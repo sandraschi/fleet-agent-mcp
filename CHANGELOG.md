@@ -25,6 +25,13 @@
 
 ## [Unreleased] - pass-2 2026-10-10 (score-lift toward >=60)
 
+## [0.3.1] - 2026-12-14
+
+### Security
+
+- **Containment check in `teleport_unpack` hardened.** The check was a string prefix (`str(resolved).startswith(str(target))`), which let a member resolving to a sibling directory such as `<target>-evil/` through. Now `_safe_member_path()` uses `Path.is_relative_to` and restores regular files only. Regression tests in `tests/test_teleport_containment.py`.
+  Fleet audit: `mcp-central-docs/audits/2026-12-14-tar-path-traversal.md`.
+
 ### Fixed
 - MCPB manifest now launches stdio (`uv run --directory ${__dirname} python -m
   fleet_agent --stdio`, entry `src/fleet_agent/server.py`); bundle audit went

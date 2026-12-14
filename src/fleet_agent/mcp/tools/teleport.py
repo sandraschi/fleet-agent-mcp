@@ -18,6 +18,22 @@ from ...config import settings
 from ..registry import mcp
 
 
+def _safe_member_path(target: Path, member: tarfile.TarInfo) -> Path | None:
+    """Where a .soul member may be written, or None to skip it.
+
+    Only regular files are restored, and only when the resolved path lies inside
+    target. A plain string-prefix check would let a sibling such as
+    "<target>-evil/x" through, so this uses Path.is_relative_to.
+    """
+    if not member.isfile():
+        return None
+    root = target.resolve()
+    resolved = (root / member.name).resolve()
+    if resolved == root or not resolved.is_relative_to(root):
+        return None
+    return resolved
+
+
 def _list_files(directory: Path) -> list[str]:
     if not directory.exists():
         return []
@@ -194,8 +210,8 @@ async def teleport_unpack(
             for member in tar.getmembers():
                 if member.name == "manifest.json":
                     continue
-                resolved = (target / member.name).resolve()
-                if not str(resolved).startswith(str(target.resolve())):
+                resolved = _safe_member_path(target, member)
+                if resolved is None:
                     continue
                 resolved.parent.mkdir(parents=True, exist_ok=True)
                 f = tar.extractfile(member)

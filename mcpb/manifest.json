@@ -1,7 +1,7 @@
 {
   "manifest_version": "0.2",
   "name": "fleet-agent-mcp",
-  "version": "0.2.3",
+  "version": "0.3.1",
   "description": "Self-evolving AI agent — state machine, task management, knowledge accumulation, identity. Inspired by kagura-agent.",
   "author": { "name": "sandraschi" },
   "server": {
