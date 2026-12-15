@@ -58,9 +58,10 @@ Fleet standard with the full reasoning: `mcp-central-docs/standards/MULTI_AGENT_
 1. Run `git status` and `git log -5 --format="%h %ad %s" --date=iso`. If the tree is dirty and
    you did not make those changes, someone else is working here. Leave their files alone:
    do not reset, clean, stash or revert them.
-2. Prefer your own branch (`agent/<tool>-<topic>`) or a worktree
-   (`git worktree add ..\<repo>-<topic> -b agent/<tool>-<topic>`). Merge to the default branch
-   only when the work is finished and checked.
+2. One trunk: work on the default branch. Do not leave `agent/*`, feature or WIP branches
+   behind. If a risky change needs isolation, use a short-lived branch or worktree, rebase it
+   onto the trunk, merge it and delete it before you finish. Before pushing, `git fetch` and
+   rebase onto the remote trunk.
 
 ### Committing
 
@@ -87,9 +88,10 @@ CRLF/LF mismatches make hooks fail and burn tokens in fix-retry loops. Rules:
 - PowerShell 5.1: do not write source files with `Set-Content`, `Out-File` or `>` (they add CRLF,
   a BOM or UTF-16). Use `[System.IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding $false))`
   and join lines with `"`n"`. Prefer the Edit/Write tools, which do not touch endings.
-- The `fileops` `write_file` tool on Goliath writes CRLF, and git here has `core.autocrlf=true`. After writing
-  any file with it, run `D:\Dev\repos\mcp-central-docs\scripts\Set-LfEndings.ps1 -Path <files>` (or `-Changed`)
-  before committing. Hook scripts and `#!` files with CRLF fail outright.
+- The `fileops` `write_file` tool on Goliath writes LF (filesystem-mcp normalizes on write). Other
+  tools may still write CRLF: check with `git ls-files --eol <files>` or run
+  `D:\Dev\repos\mcp-central-docs\scripts\Set-LfEndings.ps1 -Path <files>` (or `-Changed`) before
+  committing. Hook scripts and `#!` files with CRLF fail outright.
 - `warning: LF will be replaced by CRLF` is noise, not an error. Do not convert files to silence it.
 - If a hook (end-of-file-fixer, mixed-line-ending, formatters) rewrites files and fails, run
   `git add <your paths>` and commit once more. If it fails a second time, stop and report the hook
