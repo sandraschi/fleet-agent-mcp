@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import subprocess
 from pathlib import Path
 from typing import Annotated, Any
@@ -17,6 +18,7 @@ from pydantic import Field
 
 from ...llm_client import chat_completion
 from ..registry import mcp
+from . import repo_claims
 
 logger = logging.getLogger("fleet_agent.tools.contribute")
 
@@ -203,9 +205,54 @@ async def fritz_contribute(
     ## Examples
     fritz_contribute(repo_url="https://github.com/StephanSchipal/edge-bookmark-mcp-server")
     """
-    steps = []
     repo_name = repo_url.rstrip("/").split("/")[-1]
     owner = repo_url.rstrip("/").split("/")[-2]
+    claimed = False
+    if (
+        owner.lower() == (await asyncio.to_thread(_own_gh_user)).lower()
+        or (repo_claims.REPOS_ROOT / repo_name).is_dir()
+    ):
+        outcome = await asyncio.to_thread(
+            repo_claims.claim_repo, repo_name, f"fritz_contribute {owner}/{repo_name}"
+        )
+        if outcome.status in ("busy", "error"):
+            reason = "repo_claimed" if outcome.status == "busy" else "claim_error"
+            await _ledger_refusal("fritz_contribute", reason, {"repo_url": repo_url})
+            msg = (
+                "repo claimed by another agent"
+                if reason == "repo_claimed"
+                else (f"repo claim failed: {outcome.detail}")
+            )
+            return {"success": False, "message": msg, "reason": reason}
+        claimed = outcome.status == "claimed"
+    try:
+        return await _fritz_contribute_run(repo_url, dry_run, repo_name, owner)
+    finally:
+        if claimed:
+            await asyncio.to_thread(
+                repo_claims.release_repo, repo_name, f"fritz_contribute {owner}/{repo_name} done"
+            )
+
+
+async def _ledger_refusal(tool: str, reason: str, args: dict[str, Any]) -> None:
+    from ...ceiling.context import current_actor
+    from ...ceiling.ledger import args_sha256, get_ledger
+
+    await asyncio.to_thread(
+        get_ledger().append,
+        "call_refused",
+        actor=current_actor(),
+        server="github",
+        tool=tool,
+        reason=reason,
+        args_sha256=args_sha256(args),
+    )
+
+
+async def _fritz_contribute_run(
+    repo_url: str, dry_run: bool, repo_name: str, owner: str
+) -> dict[str, Any]:
+    steps = []
     work_dir = REPOS_ROOT / f"{repo_name}-work"
 
     def step(name: str, result: Any):
@@ -613,8 +660,29 @@ async def gogetajob_start(
     ## Return Format
     {"success": bool, "message": str, "raw": str}
     """
+    ref_match = re.match(r"([\w.-]+)/([\w.-]+)#\d+", ref)
+    repo_name = ref_match.group(2) if ref_match else ""
+    claimed = False
+    if repo_name:
+        outcome = await asyncio.to_thread(
+            repo_claims.claim_repo, repo_name, f"gogetajob_start {ref}", ttl_hours=2.0
+        )
+        if outcome.status in ("busy", "error"):
+            reason = "repo_claimed" if outcome.status == "busy" else "claim_error"
+            await _ledger_refusal("gogetajob_start", reason, {"ref": ref})
+            msg = (
+                "repo claimed by another agent"
+                if reason == "repo_claimed"
+                else (f"repo claim failed: {outcome.detail}")
+            )
+            return {"success": False, "message": msg, "reason": reason}
+        claimed = outcome.status == "claimed"
     out = await asyncio.to_thread(_gogetajob, ["start", ref])
     if out.startswith("<error"):
+        if claimed:
+            await asyncio.to_thread(
+                repo_claims.release_repo, repo_name, f"gogetajob_start {ref} failed"
+            )
         return {"success": False, "message": out}
     return {"success": True, "message": f"Started job {ref}", "raw": out[:500]}
 
@@ -639,6 +707,11 @@ async def gogetajob_submit(
     if tokens:
         args.extend(["--tokens", str(tokens)])
     out = await asyncio.to_thread(_gogetajob, args)
+    submit_match = re.match(r"[\w.-]+/([\w.-]+)#\d+", ref)
+    if submit_match:
+        await asyncio.to_thread(
+            repo_claims.release_repo, submit_match.group(1), f"gogetajob_submit {ref} done"
+        )
     if out.startswith("<error"):
         return {"success": False, "message": out}
 
