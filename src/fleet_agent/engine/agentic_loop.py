@@ -17,7 +17,11 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
+from ..ceiling.context import acting_as, start_run
+
 logger = logging.getLogger("fleet_agent.engine.agentic_loop")
+
+_HELD_STATUSES = ("held", "awaiting_approval")
 
 _AGENTIC_TASK: asyncio.Task | None = None
 
@@ -121,7 +125,8 @@ async def _execute_nonrecurring_task(task: dict[str, Any]) -> dict[str, Any]:
         try:
             from ..mcp.tools.scripts import script_run
 
-            return await script_run(script_id=script_id, args=meta.get("args"))
+            with acting_as(f"script:{script_id}"):
+                return await script_run(script_id=script_id, args=meta.get("args"))
         except Exception as exc:
             return {"success": False, "message": f"Script failed: {exc}"}
 
@@ -163,6 +168,14 @@ async def _execute_nonrecurring_task(task: dict[str, Any]) -> dict[str, Any]:
         args = route.get("args", {})
 
         result = await fleet_call_tool(server=server, tool=tool, arguments=args)
+        if result.get("status") in _HELD_STATUSES:
+            return {
+                "success": False,
+                "handler": "router",
+                "status": result["status"],
+                "approval_id": result.get("approval_id"),
+                "message": f"Held {server}/{tool} for approval {result.get('approval_id')}",
+            }
         return {
             "success": result.get("success", False),
             "handler": "router",
@@ -353,7 +366,27 @@ async def _handle_task_tick() -> None:
             f"Executing task: {task['task'][:100]} (id={task['id']}, attempt={attempt})",
             "agentic",
         )
-        result = await _execute_nonrecurring_task(task)
+        with start_run("router", task["id"]) as run:
+            result = await _execute_nonrecurring_task(task)
+        held_id = run.held_approval_id or (
+            result.get("approval_id") if result.get("status") in _HELD_STATUSES else None
+        )
+        if held_id or result.get("status") in _HELD_STATUSES:
+            meta["approval_id"] = held_id
+            store.todo_upsert(
+                {
+                    **task,
+                    "status": "awaiting_approval",
+                    "updated_at": datetime.now(UTC).isoformat(),
+                    "metadata": meta,
+                }
+            )
+            logs.add(
+                "info",
+                f"Task awaiting approval {held_id}: {task['task'][:100]} (id={task['id']})",
+                "agentic",
+            )
+            continue
         if result.get("success"):
             store.todo_upsert(
                 {
@@ -461,7 +494,8 @@ async def _agentic_loop() -> None:
                     f"Workflow active: {instance.workflow_name} @ {instance.current_node}",
                     "agentic",
                 )
-                await _handle_workflow_tick()
+                with start_run(f"workflow:{instance.workflow_name}"):
+                    await _handle_workflow_tick()
             else:
                 await _handle_task_tick()
 

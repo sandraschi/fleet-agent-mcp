@@ -23,6 +23,7 @@ import json
 import logging
 import os
 import time as _time
+from contextlib import nullcontext
 
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
@@ -31,6 +32,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, StreamingResponse
 from starlette.routing import Mount, Route
 
+from .ceiling.context import acting_as, call_actor
 from .config import settings
 
 logger = logging.getLogger(__name__)
@@ -42,7 +44,9 @@ async def _call_tool(tool: str, args: dict) -> dict:
     """Call an MCP tool internally and return the result content."""
     from .mcp.registry import mcp
 
-    result = await mcp.call_tool(tool, args)
+    scope = acting_as("webapp") if call_actor.get() is None else nullcontext()
+    with scope:
+        result = await mcp.call_tool(tool, args)
     if hasattr(result, "content") and result.content:
         for block in result.content:
             block_text = getattr(block, "text", None)

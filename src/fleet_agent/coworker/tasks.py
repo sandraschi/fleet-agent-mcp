@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from datetime import UTC, datetime
 from typing import Any
 
+from ..ceiling.context import start_run
 from .artifact_pack import run_artifact_pack
 from .board_pack import run_board_pack
 from .check_email import run_check_email
@@ -57,7 +57,10 @@ async def execute_recurring_task(task: dict[str, Any]) -> dict[str, Any]:
     """Run a recurring pulse task. Returns executor result summary."""
     flow = coworker_type(task)
     if flow and flow in _COWORKER_RUNNERS:
-        result = await _COWORKER_RUNNERS[flow](deliver=True)
+        with start_run(f"flow:{flow}", task.get("id")) as state:
+            result = await _COWORKER_RUNNERS[flow](deliver=True)
+        if state.held_approval_id:
+            return _held_result(flow, state.held_approval_id)
         return {
             "handler": flow,
             "success": result.get("success", False),
@@ -65,30 +68,35 @@ async def execute_recurring_task(task: dict[str, Any]) -> dict[str, Any]:
             "artifact_path": result.get("artifact_path") or result.get("pdf_path"),
         }
 
+    with start_run("router", task.get("id")) as state:
+        out = await _execute_router_task(task)
+    if state.held_approval_id:
+        return _held_result("router", state.held_approval_id)
+    return out
+
+
+def _held_result(handler: str, approval_id: str) -> dict[str, Any]:
+    return {
+        "handler": handler,
+        "success": False,
+        "status": "held",
+        "approval_id": approval_id,
+        "message": f"held for approval {approval_id}",
+    }
+
+
+async def _call(server: str, tool: str, args: dict) -> dict[str, Any]:
+    """Dispatch one fleet tool call in-process (guarded and ledgered)."""
+    from ..mcp.tools.fleet_bridge import fleet_call_tool
+
+    return await fleet_call_tool(server=server, tool=tool, arguments=args)
+
+
+async def _execute_router_task(task: dict[str, Any]) -> dict[str, Any]:
+    """Keyword dispatch, then LLM routing, for a non-flow task."""
     task_lower = (task.get("task") or "").lower()
 
     try:
-        import httpx
-
-        hdrs = {"Accept": "application/json, text/event-stream"}
-        mcp_url = "http://127.0.0.1:10996/mcp/"
-
-        def _call(server: str, tool: str, args: dict) -> None:
-            httpx.post(
-                mcp_url,
-                json={
-                    "jsonrpc": "2.0",
-                    "method": "tools/call",
-                    "params": {
-                        "name": "fleet_call_tool",
-                        "arguments": {"server": server, "tool": tool, "arguments": args},
-                    },
-                    "id": 1,
-                },
-                headers=hdrs,
-                timeout=120,
-            )
-
         if "arxiv" in task_lower or "paper" in task_lower:
             from ..llm_client import chat_completion
 
@@ -101,7 +109,7 @@ async def execute_recurring_task(task: dict[str, Any]) -> dict[str, Any]:
                     {"role": "user", "content": task["task"]},
                 ]
             )
-            await asyncio.to_thread(_call, "arxiv", "search_papers", {"query": query, "limit": 3})
+            await _call("arxiv", "search_papers", {"query": query, "limit": 3})
             return {"handler": "arxiv", "success": True, "message": f"Searched arxiv: {query}"}
 
         if any(k in task_lower for k in ("speak", "sonnet", "say", "tts")):
@@ -116,17 +124,15 @@ async def execute_recurring_task(task: dict[str, Any]) -> dict[str, Any]:
                     {"role": "user", "content": task["task"]},
                 ]
             )
-            await asyncio.to_thread(_call, "speech", "speech_say", {"text": text})
+            await _call("speech", "speech_say", {"text": text})
             return {"handler": "speech", "success": True, "message": "Speech dispatched"}
 
         if any(k in task_lower for k in ("yahboom", "robot", "car", "patrol")):
-            await asyncio.to_thread(_call, "yahboom", "yahboom_patrol", {"enable": True})
+            await _call("yahboom", "yahboom_patrol", {"enable": True})
             return {"handler": "yahboom", "success": True, "message": "Patrol dispatched"}
 
         if any(k in task_lower for k in ("browser", "chrome", "website", "tab")):
-            await asyncio.to_thread(
-                _call, "browser", "browser_open", {"urls": task.get("urls", [])}
-            )
+            await _call("browser", "browser_open", {"urls": task.get("urls", [])})
             return {"handler": "browser", "success": True, "message": "Browser dispatched"}
 
         from ..llm_client import chat_completion

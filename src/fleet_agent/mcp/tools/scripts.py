@@ -7,11 +7,13 @@ Scripts can be linked to tasks and run on schedule.
 import asyncio
 import json
 import traceback
+from contextlib import nullcontext
 from typing import Annotated, Any
 
 from fastmcp import Context
 from pydantic import Field
 
+from ...ceiling.context import acting_as, current_actor, is_interactive
 from ...engine.sqlite_store import get_store
 from ..registry import mcp
 
@@ -144,6 +146,14 @@ async def script_run(
     ## Examples
     script_run("a1b2c3d4")
     """
+    actor_scope = (
+        nullcontext() if is_interactive(current_actor()) else acting_as(f"script:{script_id}")
+    )
+    with actor_scope:
+        return await _script_run_body(script_id, args)
+
+
+async def _script_run_body(script_id: str, args: str | None) -> dict[str, Any]:
     store = get_store()
     script = store.script_get(script_id)
     if not script:

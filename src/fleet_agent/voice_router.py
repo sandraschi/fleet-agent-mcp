@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 import logging
 import re
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from typing import Any
 
-from .mcp.local_call import call_local_tool
+from .ceiling.context import acting_as, call_actor
 from .voice_registry import load_registry, resolve_entity
 
 logger = logging.getLogger("fleet_agent.voice_router")
@@ -119,12 +120,19 @@ async def route_voice_intent(
         tool,
         list(args.keys()),
     )
-    if server in ("fleet-agent", "self"):
-        # Local tools (dev_ops, pulse_add, fritz_voice_agent, ...) run
-        # in-process - no HTTP round trip to our own /mcp endpoint.
-        result = await call_local_tool(tool, args)
-    else:
-        result = await fleet_call_tool(server=server, tool=tool, arguments=args)
+    # route_voice_intent is also an MCP tool: only label the call "voice" when no
+    # caller is set, so an external client keeps its own (gated) actor.
+    scope = acting_as("voice") if call_actor.get() is None else nullcontext()
+    local = server in ("fleet-agent", "self")
+    with scope:
+        # fleet-agent loops back in-process (no HTTP hop) and is still ledgered.
+        result = await fleet_call_tool(
+            server="fleet-agent" if local else server, tool=tool, arguments=args
+        )
+    if local and "status" not in result and isinstance(result.get("data"), dict):
+        # Loopback wraps the local payload in data; unwrap it for the summary.
+        inner = result["data"]
+        result = {**inner, "success": bool(inner.get("success", result.get("success")))}
     ts = timestamp or datetime.now(UTC).isoformat()
     summary = _bridge_summary(result)
     return {
