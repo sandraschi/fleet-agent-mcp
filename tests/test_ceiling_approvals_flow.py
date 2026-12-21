@@ -488,6 +488,56 @@ async def test_messages_processed_oldest_first(env):
     assert len(env.calls) == 1
 
 
+async def test_one_bad_message_does_not_block_a_later_reply(env, monkeypatch):
+    from fleet_agent.ceiling import approval_poll
+
+    bad = _row()
+    good = _row()
+    _push(env, _msg(100, f"approve {bad['id']}"), _msg(101, f"approve {good['id']}"))
+    real = approval_poll._decide
+
+    async def flaky(store, verb, approval_id, sent_at, author):
+        if approval_id == bad["id"]:
+            raise RuntimeError("boom")
+        return await real(store, verb, approval_id, sent_at, author)
+
+    monkeypatch.setattr(approval_poll, "_decide", flaky)
+    out = await ap.poll_approvals()
+    assert out["decided"] == 1
+    store = ap.get_approval_store()
+    assert store.get(good["id"])["status"] == "executed"
+    assert store.get(bad["id"])["status"] == "pending"
+    assert store.get_meta("last_message_id") == "101"
+
+
+async def test_one_bad_expiry_row_does_not_block_others(env, monkeypatch):
+    from fleet_agent.ceiling import approval_poll
+
+    first = _row(ttl=-1)
+    second = _row(ttl=-1)
+    real = approval_poll._expire_one
+
+    async def flaky(store, row, now):
+        if row["id"] == first["id"]:
+            raise RuntimeError("boom")
+        return await real(store, row, now)
+
+    monkeypatch.setattr(approval_poll, "_expire_one", flaky)
+    out = await ap.poll_approvals()
+    assert out["expired"] == 1
+    store = ap.get_approval_store()
+    assert store.get(second["id"])["status"] == "expired"
+    assert store.get(first["id"])["status"] == "pending"
+
+
+def test_poll_exports_reachable_from_approvals():
+    from fleet_agent.ceiling import approval_poll
+
+    assert ap.poll_approvals is approval_poll.poll_approvals
+    assert ap.parse_reply is approval_poll.parse_reply
+    assert ap.REPLY_RE is approval_poll.REPLY_RE
+
+
 # --- maintenance tick ----------------------------------------------------------------
 
 
