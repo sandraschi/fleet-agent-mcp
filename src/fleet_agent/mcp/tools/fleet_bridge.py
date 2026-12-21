@@ -368,6 +368,9 @@ async def fleet_refresh_from_hub() -> dict[str, Any]:
 
     _hub_servers = fresh
     _hub_aliases = aliases
+    from fleet_agent.ceiling.classify import clear_annotation_cache
+
+    clear_annotation_cache()
     total = len(_all_servers())
     return {
         "success": True,
