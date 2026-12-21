@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,10 +23,25 @@ class ClaimOutcome:
     detail: str
 
 
+_NAME_RE = re.compile(r"[A-Za-z0-9][\w.-]*")
+
+
+def _checkout_path(repo_name: str) -> Path | None:
+    """REPOS_ROOT/<name> if the name is a plain single directory name, else None."""
+    if not _NAME_RE.fullmatch(repo_name) or repo_name in (".", ".."):
+        return None
+    checkout = REPOS_ROOT / repo_name
+    if checkout.resolve().parent != REPOS_ROOT.resolve():
+        return None
+    return checkout
+
+
 def claim_repo(repo_name: str, summary: str, *, ttl_hours: float = 2.0) -> ClaimOutcome:
     """Claim the whole repo as agent fritz. `claim` itself refuses on a live
     overlapping claim, so no separate sense call (and no race) is needed."""
-    checkout = REPOS_ROOT / repo_name
+    checkout = _checkout_path(repo_name)
+    if checkout is None:
+        return ClaimOutcome("error", f"invalid repo name: {repo_name!r}")
     if not checkout.is_dir():
         return ClaimOutcome("no_checkout", f"no checkout at {checkout}")
     cmd = [
@@ -60,7 +76,10 @@ def claim_repo(repo_name: str, summary: str, *, ttl_hours: float = 2.0) -> Claim
 
 def release_repo(repo_name: str, summary: str) -> None:
     """Release the fritz claim on the repo. Best effort; failures are logged."""
-    checkout = REPOS_ROOT / repo_name
+    checkout = _checkout_path(repo_name)
+    if checkout is None:
+        logger.warning("stig release skipped, invalid repo name: %r", repo_name)
+        return
     cmd = [
         str(PWSH),
         "-NoProfile",

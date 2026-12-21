@@ -158,3 +158,34 @@ async def test_start_busy_refuses_and_submit_releases(monkeypatch):
     res = await contribute.gogetajob_submit("sandraschi/myrepo#3")
     assert res["success"] is True
     assert released == ["myrepo"]
+
+
+@pytest.mark.parametrize("name", ["..", ".", "a/b", "a\\b", "..\\x", "", "-x", "a b"])
+def test_invalid_names_are_error_and_never_run(root, monkeypatch, name):
+    calls: list = []
+    monkeypatch.setattr(repo_claims.subprocess, "run", _fake_run(calls=calls))
+    assert repo_claims.claim_repo(name, "s").status == "error"
+    repo_claims.release_repo(name, "s")
+    assert calls == []
+
+
+async def test_contribute_dotdot_url_refuses_with_claim_error(pipeline, root, monkeypatch):
+    monkeypatch.setattr(repo_claims, "REPOS_ROOT", root)
+    res = await contribute.fritz_contribute("https://github.com/sandraschi/..")
+    assert res["success"] is False
+    assert res["reason"] == "claim_error"
+    assert not any(a[:2] == ["git", "clone"] for a in pipeline.sh)
+
+
+async def test_contribute_git_suffix_claims_local_checkout(pipeline, root, monkeypatch):
+    (root / "foo").mkdir()
+    claimed: list = []
+
+    def fake_claim(name, summary, **kw):
+        claimed.append(name)
+        return repo_claims.ClaimOutcome("claimed", "ok")
+
+    monkeypatch.setattr(contribute.repo_claims, "claim_repo", fake_claim)
+    await contribute.fritz_contribute("https://github.com/sandraschi/foo.git")
+    assert claimed == ["foo"]
+    assert pipeline.released == ["foo"]

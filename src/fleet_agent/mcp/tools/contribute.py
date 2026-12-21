@@ -205,7 +205,7 @@ async def fritz_contribute(
     ## Examples
     fritz_contribute(repo_url="https://github.com/StephanSchipal/edge-bookmark-mcp-server")
     """
-    repo_name = repo_url.rstrip("/").split("/")[-1]
+    repo_name = repo_url.rstrip("/").split("/")[-1].removesuffix(".git")
     owner = repo_url.rstrip("/").split("/")[-2]
     claimed = False
     if (
