@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import fnmatch
 import os
 import re
@@ -152,15 +153,21 @@ class CeilingPolicy:
         return Verdict("admit", "in_ceiling")
 
     def extend(self, path: Path, actor: str, pattern: str, *, world_effect: bool) -> None:
-        """Append pattern to the actor's allow list and rewrite the file atomically."""
+        """Append pattern to the actor's allow list and rewrite the file atomically.
+
+        Built from a fresh read of the file (never from, or into, this cached policy).
+        A missing file starts empty; an invalid file raises ValueError and is left as is.
+        A flow actor without its own entry starts from a copy of the flow:* lists, so the
+        new entry does not shadow (and narrow) what the flow inherited.
+        """
         path = Path(path)
-        data: dict = _empty_data()
-        if self.valid and self._data:
-            data = {**_empty_data(), **self._data}
+        current = CeilingPolicy.load(path)
+        if current.valid:
+            data = {**_empty_data(), **copy.deepcopy(current._data)}
+        elif path.exists():
+            raise ValueError(f"ceilings file invalid, not extending: {current.error}")
         else:
-            current = CeilingPolicy.load(path)
-            if current.valid:
-                data = {**_empty_data(), **current._data}
+            data = _empty_data()
         actors = data.get("actors")
         if not isinstance(actors, dict):
             actors = {}
@@ -168,6 +175,10 @@ class CeilingPolicy:
         entry = actors.get(actor)
         if not isinstance(entry, dict):
             entry = {}
+            wildcard = actors.get("flow:*")
+            if actor.startswith("flow:") and isinstance(wildcard, dict):
+                for k in ("allow", "allow_world_effect"):
+                    entry[k] = list(_str_list(wildcard.get(k)))
         actors[actor] = entry
         key = "allow_world_effect" if world_effect else "allow"
         for k in ("allow", "allow_world_effect"):

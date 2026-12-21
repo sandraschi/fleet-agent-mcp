@@ -413,6 +413,42 @@ async def test_allow_extends_ceiling_then_next_call_admits(env):
     assert _entries()[-2]["reason"] == "in_ceiling"
 
 
+async def test_allow_keeps_inherited_flow_wildcard_patterns(env):
+    config_mod.settings.ceilings_path.write_text(
+        yaml.safe_dump(
+            {"version": 1, "actors": {"flow:*": {"allow": ["arxiv.*"], "allow_world_effect": []}}}
+        ),
+        encoding="utf-8",
+    )
+    reset_policy_cache()
+    env.annotations["send_email"] = (False, False)
+    env.annotations["search"] = (True, False)
+    with start_run("flow:x"):
+        first = await fleet_bridge.fleet_call_tool(
+            server="email", tool="send_email", arguments={"to": "a@b.c"}
+        )
+    assert first["status"] == "awaiting_approval"
+    _push(env, _msg(100, f"allow {first['approval_id']}"))
+    assert (await ap.poll_approvals())["decided"] == 1
+
+    data = yaml.safe_load(config_mod.settings.ceilings_path.read_text(encoding="utf-8"))
+    assert data["actors"]["flow:x"] == {
+        "allow": ["arxiv.*"],
+        "allow_world_effect": ["email.send_email"],
+    }
+    reset_policy_cache()
+    with start_run("flow:x"):
+        inherited = await fleet_bridge.fleet_call_tool(
+            server="arxiv", tool="search", arguments={"q": "x"}
+        )
+        again = await fleet_bridge.fleet_call_tool(
+            server="email", tool="send_email", arguments={"to": "a@b.c"}
+        )
+    assert inherited["success"] is True
+    assert again["success"] is True
+    assert len(ap.get_approval_store().list(status=None)) == 1
+
+
 async def test_allow_with_glob_characters_does_not_extend(env):
     row = _row(tool="send_*")
     _push(env, _msg(100, f"allow {row['id']}"))

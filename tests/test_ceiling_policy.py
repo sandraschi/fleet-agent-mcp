@@ -173,3 +173,71 @@ def test_extend_from_missing_file(tmp_path):
     p.extend(path, "flow:x", "arxiv.*", world_effect=False)
     r = CeilingPolicy.load(path)
     assert r.valid and r.ttl_hours == 12
+
+
+def test_extend_new_flow_entry_seeded_from_flow_wildcard(tmp_path):
+    path = tmp_path / "ceilings.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "version": 1,
+                "actors": {
+                    "flow:*": {
+                        "allow": ["arxiv.*", "memops.*"],
+                        "allow_world_effect": ["email.send_email"],
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    p = CeilingPolicy.load(path)
+    p.extend(path, "flow:x", "discord.discord_tool", world_effect=True)
+    p.extend(path, "flow:x", "arxiv.*", world_effect=False)
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert data["actors"]["flow:x"]["allow"] == ["arxiv.*", "memops.*"]
+    assert data["actors"]["flow:x"]["allow_world_effect"] == [
+        "email.send_email",
+        "discord.discord_tool",
+    ]
+    assert data["actors"]["flow:*"] == {
+        "allow": ["arxiv.*", "memops.*"],
+        "allow_world_effect": ["email.send_email"],
+    }
+    r = CeilingPolicy.load(path)
+    assert ev(r, "flow:x", "arxiv", "search", world_effect=False).action == "admit"
+    assert ev(r, "flow:x", "email", "send_email", world_effect=True).action == "admit"
+    assert ev(r, "flow:x", "discord", "discord_tool", world_effect=True).action == "admit"
+    assert ev(r, "flow:y", "discord", "discord_tool", world_effect=True).action == "ask"
+
+
+def test_extend_non_flow_actor_not_seeded(tmp_path):
+    path = tmp_path / "ceilings.yaml"
+    path.write_text(YAML_TEXT, encoding="utf-8")
+    CeilingPolicy.load(path).extend(path, "router", "email.send_email", world_effect=True)
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert data["actors"]["router"] == {"allow": [], "allow_world_effect": ["email.send_email"]}
+
+
+def test_extend_reads_file_fresh_and_leaves_cached_policy_untouched(tmp_path):
+    path = tmp_path / "ceilings.yaml"
+    path.write_text(YAML_TEXT, encoding="utf-8")
+    p = CeilingPolicy.load(path)
+    path.write_text(
+        YAML_TEXT.replace('allow: ["arxiv.*"]', 'allow: ["arxiv.*", "hand.edited"]'),
+        encoding="utf-8",
+    )
+    p.extend(path, "flow:morning_brief", "x.y", world_effect=False)
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert data["actors"]["flow:*"]["allow"] == ["arxiv.*", "hand.edited"]
+    assert "x.y" in data["actors"]["flow:morning_brief"]["allow"]
+    assert ev(p, "flow:morning_brief", "x", "y", world_effect=False).action == "ask"
+    assert "x.y" not in p._data["actors"]["flow:morning_brief"]["allow"]
+
+
+def test_extend_refuses_to_overwrite_invalid_file(tmp_path):
+    path = tmp_path / "ceilings.yaml"
+    path.write_text("actors: [broken", encoding="utf-8")
+    with pytest.raises(ValueError):
+        CeilingPolicy.load(path).extend(path, "flow:x", "a.b", world_effect=False)
+    assert path.read_text(encoding="utf-8") == "actors: [broken"
