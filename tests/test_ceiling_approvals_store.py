@@ -145,3 +145,29 @@ async def test_failed_post_keeps_row(monkeypatch, tmp_path):
     res = await ap.request_approval(**_kw())
     assert res == {"approval_id": "A1", "posted": False, "refused": None}
     assert ap.get_approval_store().get("A1") is not None
+
+
+def test_summarize_args_redacts_secret_keys_and_nested_values():
+    out = ap.summarize_args(
+        {
+            "password": "hunter2",
+            "api_key": "abc123",
+            "cfg": {"token": "xyz", "host": "example.org"},
+            "smtp_pass": "p4ss",
+            "items": [{"secret": "s3"}],
+            "to": "a@b.c",
+        }
+    )
+    for leaked in ("hunter2", "abc123", "xyz", "p4ss", "s3"):
+        assert leaked not in out
+    assert "password=[redacted]" in out
+    assert "api_key=[redacted]" in out
+    assert "cfg.token=[redacted]" in out
+    assert "smtp_pass=[redacted]" in out
+    assert "to=a@b.c" in out
+    assert "cfg.host=example.org" in out
+
+
+def test_summarize_args_sanitizes_key_value_pair_text():
+    out = ap.summarize_args({"header": "Authorization: Bearer abcdef0123456789abcdef0123"})
+    assert "abcdef0123456789abcdef0123" not in out

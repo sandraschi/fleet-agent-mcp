@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -74,7 +75,7 @@ class Settings(BaseSettings):
     }
 
     # Tool ceilings (observe = log only; enforce = hold unattended calls for approval)
-    ceiling_mode: str = "observe"
+    ceiling_mode: Literal["observe", "enforce"] = "observe"
     ceilings_path: Path = Path(__file__).resolve().parent.parent.parent / "config" / "ceilings.yaml"
     discord_operator_user_id: str = ""
     approval_poll_enabled: bool = True

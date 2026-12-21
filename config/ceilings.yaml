@@ -92,7 +92,7 @@ actors:
   "flow:contribution_dogfood":
     allow: []
     allow_world_effect: []
-  # router: LLM-routed tasks, agentic_loop.py:170 fleet_call_tool. Read-only tools named in the router prompt (agentic_loop.py:145-155) only. email-mcp resolves to the canonical server "email".
+  # router: LLM-routed tasks, agentic_loop.py:170 fleet_call_tool. Read-only tools named in the router prompt (agentic_loop.py:145-155) only. the alias "email-mcp" is not in the static alias table; it only resolves to a canonical server after a hub refresh, if at all.
   "router":
     allow:
       - "arxiv.search_papers"

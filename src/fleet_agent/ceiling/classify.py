@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
 from fleet_agent.ceiling.policy import CeilingPolicy
 
 logger = logging.getLogger(__name__)
+
+# A hung server must not stall the guard: a timeout classifies as world-effect.
+_LIST_TOOLS_TIMEOUT = 5.0
 
 DISPATCH_TOOLS = frozenset({"script_run", "coworker_execute", "workflow_start", "fleet_call_tool"})
 
@@ -67,7 +71,9 @@ async def _tool_annotations(server: str) -> dict[str, tuple[bool, bool]]:
             if not url:
                 return {}
             async with await fleet_bridge._get_client(url) as client:
-                table = _table(await client.list_tools(), "inputSchema")
+                table = _table(
+                    await asyncio.wait_for(client.list_tools(), _LIST_TOOLS_TIMEOUT), "inputSchema"
+                )
     except Exception as e:  # noqa: BLE001 - fail closed: everything world-effect
         logger.warning("annotation fetch failed for %s: %s", server, e)
         return {}

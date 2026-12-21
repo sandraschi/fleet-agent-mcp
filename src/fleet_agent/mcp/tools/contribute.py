@@ -238,15 +238,18 @@ async def _ledger_refusal(tool: str, reason: str, args: dict[str, Any]) -> None:
     from ...ceiling.context import current_actor
     from ...ceiling.ledger import args_sha256, get_ledger
 
-    await asyncio.to_thread(
-        get_ledger().append,
-        "call_refused",
-        actor=current_actor(),
-        server="github",
-        tool=tool,
-        reason=reason,
-        args_sha256=args_sha256(args),
-    )
+    try:
+        await asyncio.to_thread(
+            get_ledger().append,
+            "call_refused",
+            actor=current_actor(),
+            server="github",
+            tool=tool,
+            reason=reason,
+            args_sha256=args_sha256(args),
+        )
+    except Exception as exc:  # noqa: BLE001 - a ledger failure must not change the refusal
+        logger.error("ledger append failed (call_refused %s): %s", tool, exc)
 
 
 async def _fritz_contribute_run(

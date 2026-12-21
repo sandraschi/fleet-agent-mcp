@@ -467,6 +467,12 @@ async def fleet_call_tool(
     fleet_call_tool(server="opencode", tool="opencode_get_project")
     fleet_call_tool(server="docs", tool="search_docs", arguments={"query": "FastMCP tools"})
     """
+    if arguments is not None and not isinstance(arguments, dict):
+        return {
+            "success": False,
+            "message": "arguments must be a dict of tool arguments",
+            "data": {},
+        }
     args = arguments or {}
 
     # Resolve server alias to URL. A raw URL is reachable (known) but is its

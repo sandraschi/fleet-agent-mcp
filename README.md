@@ -174,6 +174,9 @@ only a sanitized summary is posted to Discord.
 - `script_run` of python/shell/pwsh scripts is not guarded beyond the dispatch
   check: what such a script does inside its own process is not ledgered.
 - `clientInfo.name` for `mcp-client:<name>` actors is self-reported by the client.
+- Under stateless HTTP (the served MCP endpoint) and through the stdio proxy there is no
+  session, so every MCP client is labelled `mcp-client:unknown`. Never grant a ceiling to
+  `mcp-client:unknown`: it would open the gate for every external agent at once.
 
 ## Project Structure
 

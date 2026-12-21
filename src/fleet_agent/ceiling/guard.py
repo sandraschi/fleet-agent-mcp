@@ -24,7 +24,7 @@ def _append(kind: str, **fields: Any) -> None:
     """Ledger one line. Disk trouble is logged, never turned into a blocked call."""
     try:
         get_ledger().append(kind, **fields)
-    except OSError as exc:
+    except Exception as exc:  # noqa: BLE001 - the ledger must never break a call
         logger.error("ledger append failed (%s): %s", kind, exc)
 
 
@@ -57,7 +57,28 @@ def _mode() -> str:
 async def check_call(
     server: str, tool: str, args: dict, *, known_server: bool, raw_url: bool
 ) -> dict | None:
-    """Check one outgoing call. None means proceed; a dict is the response to return."""
+    """Check one outgoing call. None means proceed; a dict is the response to return.
+
+    An unexpected error inside the guard never escapes: observe mode lets the call
+    proceed (the error is logged), enforce mode refuses it with reason guard_error.
+    """
+    try:
+        return await _check_call(server, tool, args, known_server=known_server, raw_url=raw_url)
+    except Exception as exc:  # noqa: BLE001 - containment boundary
+        logger.exception("ceiling guard error for %s.%s: %s", server, tool, exc)
+        if _mode() != "enforce":
+            return None
+        try:
+            fields = _fields(server, tool, args)
+            await asyncio.to_thread(_append, "call_refused", **fields, reason="guard_error")
+        except Exception:  # noqa: BLE001 - best effort
+            logger.error("could not ledger guard_error for %s.%s", server, tool)
+        return _refused(server, tool, "guard_error")
+
+
+async def _check_call(
+    server: str, tool: str, args: dict, *, known_server: bool, raw_url: bool
+) -> dict | None:
     base = _fields(server, tool, args)
     actor = base["actor"]
 
@@ -153,4 +174,7 @@ async def check_call(
 
 def record_result(server: str, tool: str, args: dict, ok: bool) -> None:
     """Ledger the outcome of a dispatched call (sync; run it in a thread from async code)."""
-    _append("call_result", **_fields(server, tool, args), ok=bool(ok))
+    try:
+        _append("call_result", **_fields(server, tool, args), ok=bool(ok))
+    except Exception as exc:  # noqa: BLE001 - the call already happened
+        logger.error("could not record call result for %s.%s: %s", server, tool, exc)

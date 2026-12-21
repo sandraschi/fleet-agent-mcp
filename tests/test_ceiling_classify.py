@@ -157,3 +157,28 @@ async def test_tool_annotations_parsing_and_cache(monkeypatch):
 async def test_fleet_agent_in_process_annotations():
     table = await classify._tool_annotations("fleet-agent")
     assert table.get("fleet_discover") == (True, False)
+
+
+async def test_list_tools_timeout_is_world_effect(monkeypatch, tmp_path):
+    import asyncio
+
+    from fleet_agent.mcp.tools import fleet_bridge
+
+    class _Hang:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def list_tools(self):
+            await asyncio.sleep(30)
+
+    async def fake_client(url):
+        return _Hang()
+
+    monkeypatch.setattr(classify, "_LIST_TOOLS_TIMEOUT", 0.05)
+    monkeypatch.setattr(fleet_bridge, "_all_servers", lambda: {"slow": {"url": "http://x"}})
+    monkeypatch.setattr(fleet_bridge, "_get_client", fake_client)
+    assert await is_world_effect("slow", "anything", {}, _policy(tmp_path)) is True
+    assert "slow" not in classify._CACHE

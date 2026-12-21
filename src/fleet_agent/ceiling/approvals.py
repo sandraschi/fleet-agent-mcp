@@ -57,14 +57,38 @@ _VALUE_MAX = 60
 _SUMMARY_MAX = 400
 
 
+_SECRET_KEY_RE = re.compile(
+    r"pass|pwd|secret|token|api_?key|auth|credential|cookie|session|bearer", re.IGNORECASE
+)
+
+
+def _summarize_item(key: str, value: Any) -> list[str]:
+    if _SECRET_KEY_RE.search(key):
+        return [f"{key}=[redacted]"]
+    if isinstance(value, dict):
+        return [p for k, v in value.items() for p in _summarize_item(f"{key}.{k}", v)]
+    if isinstance(value, list | tuple):
+        return [p for i, v in enumerate(value) for p in _summarize_item(f"{key}[{i}]", v)]
+    prefix = f"{key}="
+    text = _sanitize(f"{prefix}{value}")
+    if not text.startswith(prefix):  # the key itself was caught by a secret pattern
+        return [text[:_VALUE_MAX]]
+    shown = text[len(prefix) :]
+    if len(shown) > _VALUE_MAX:
+        shown = shown[: _VALUE_MAX - 3] + "..."
+    return [prefix + shown]
+
+
 def summarize_args(args: dict[str, Any]) -> str:
-    """Short, sanitized `k=v` summary of call arguments (safe for Discord)."""
+    """Short, sanitized `k=v` summary of call arguments (safe for Discord).
+
+    Values under secret-looking keys are redacted whole; nested dicts and lists
+    are walked with the same rule; everything else goes through the crosspost
+    sanitizer on the joined `key=value` text.
+    """
     parts: list[str] = []
     for key, value in args.items():
-        text = _sanitize(str(value))
-        if len(text) > _VALUE_MAX:
-            text = text[: _VALUE_MAX - 3] + "..."
-        parts.append(f"{key}={text}")
+        parts.extend(_summarize_item(str(key), value))
     return ", ".join(parts)[:_SUMMARY_MAX]
 
 
