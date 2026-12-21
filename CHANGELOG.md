@@ -23,6 +23,14 @@
 - **Test Suite**:
   - 149/149 unit tests passing (including 13/13 `test_r11n.py`).
 
+## [Unreleased] - 2026-12-21
+
+### Added
+- Tool ceilings (`config/ceilings.yaml`), movement ledger and Discord approvals for calls through `fleet_call_tool`; ships in `observe` mode (`FLEET_AGENT_CEILING_MODE`).
+- Draft ceiling entry per coworker flow plus `router`, and `tests/test_ceilings_file.py`.
+- `GET /api/approvals` and `GET /api/ledger`.
+- README section "Tool ceilings and approvals" with feature matrix and known gaps.
+
 ## [Unreleased] - pass-2 2026-10-10 (score-lift toward >=60)
 
 ## [0.3.1] - 2026-12-14

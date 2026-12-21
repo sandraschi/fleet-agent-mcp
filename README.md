@@ -124,6 +124,57 @@ audiobooks), **alexa** (Echo).
 
 Coworker pilot: [docs/coworker-plan.md](docs/coworker-plan.md) — Poor Man's Viktor on fleet MCP. Hermes learning-loop map: [docs/hermes-borrowings.md](docs/hermes-borrowings.md). Central index: [mcp-central-docs/projects/fritz-coworker](https://github.com/sandraschi/mcp-central-docs/blob/main/projects/fritz-coworker/README.md).
 
+## Tool ceilings and approvals
+
+Every call through `fleet_call_tool` is checked against the caller's ceiling in
+`config/ceilings.yaml`, recorded in an append-only movement ledger, and (in
+`enforce` mode) turned into a Discord approval request when an unattended caller
+steps outside its ceiling. Design:
+[docs/superpowers/specs/2026-12-21-tool-ceiling-ledger-approvals-design.md](docs/superpowers/specs/2026-12-21-tool-ceiling-ledger-approvals-design.md).
+
+| Feature | Status |
+|---|---|
+| Tool ceilings (per-flow `config/ceilings.yaml`) | Implemented |
+| Movement ledger (`data_dir/ledger/movements.jsonl`) | Implemented |
+| Discord approvals | Implemented |
+| Enforce mode | Partial (ships in observe; Sandra switches after reviewing the `would_ask` list) |
+| Guarding raw httpx call sites | Planned |
+
+**Modes** (`FLEET_AGENT_CEILING_MODE`, default `observe`):
+
+- `observe`: nothing blocks and nothing is posted to Discord. Calls outside the
+  ceiling are ledgered as `would_ask` / `would_refuse`, so the ceilings can be
+  reviewed before they bite.
+- `enforce`: an unattended call outside its ceiling is held and an approval
+  request is posted to the `approvals` Discord channel.
+
+`voice` and `webapp` are interactive (ledgered, never gated). Every other actor,
+including `mcp-client:<name>` and `unknown`, is unattended.
+
+**Replying to an approval request** (only from the operator):
+`approve A12` runs the held call once, `allow A12` runs it and adds the pattern
+to the actor's ceiling in `config/ceilings.yaml`, `deny A12` drops it. Replies
+are case-insensitive. Requests expire after 12 hours (`defaults.approval_ttl_hours`).
+
+**Settings:**
+
+- `FLEET_AGENT_DISCORD_OPERATOR_USER_ID`: Discord user id whose replies count.
+  Empty means no reply counts.
+- `FLEET_AGENT_SFB_CHANNELS`: JSON map of channel ids; the new `approvals` key
+  names the channel approval requests are posted to.
+
+**Read endpoints:** `GET /api/approvals?status=pending|all&limit=N` and
+`GET /api/ledger?since_seq=N&limit=N`. Arguments are never written to the ledger;
+only a sanitized summary is posted to Discord.
+
+**Known gaps:**
+
+- Raw `httpx` call sites (for example in `coworker/devices_watch.py`,
+  `coworker/surveil.py`, `coworker/crosspost.py`) bypass `fleet_call_tool` and are not guarded.
+- `script_run` of python/shell/pwsh scripts is not guarded beyond the dispatch
+  check: what such a script does inside its own process is not ledgered.
+- `clientInfo.name` for `mcp-client:<name>` actors is self-reported by the client.
+
 ## Project Structure
 
 ```

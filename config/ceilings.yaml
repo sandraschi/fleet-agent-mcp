@@ -6,4 +6,101 @@ actors:
   "flow:*":
     allow: []
     allow_world_effect: []
-overrides: {}
+  # fleet_pulse: no direct fleet_call sites. Indirect calls (aiwatcher.ingest_fleet_event via aiwatcher_ingest.py:42, cursor.cursor_inbox post via urgent_notify.py:73) are left out on purpose: they show up as would_ask for review.
+  "flow:fleet_pulse":
+    allow: []
+    allow_world_effect: []
+  # inbox_briefing.py:85 email.check_inbox, inbox_briefing.py:94 email.email_status
+  "flow:inbox_briefing":
+    allow:
+      - "email.check_inbox"
+      - "email.email_status"
+    allow_world_effect: []
+  # docs_drift.py:135 docs.search_docs
+  "flow:docs_drift":
+    allow:
+      - "docs.search_docs"
+    allow_world_effect: []
+  # grade_watch.py:82 scraper.scraper_refresh, grade_watch.py:88 scraper.scraper_matrix
+  "flow:grade_watch":
+    allow:
+      - "scraper.scraper_matrix"
+    allow_world_effect:
+      - "scraper.scraper_refresh"
+  # day_prep.py:63 -> inbox_briefing.py:85,94 (email.check_inbox, email.email_status); day_prep.py:66 -> intel_briefing.py:68 aiwatcher.get_top_items. aiwatcher ingest and urgent alert calls are left out (would_ask).
+  "flow:day_prep":
+    allow:
+      - "email.check_inbox"
+      - "email.email_status"
+      - "aiwatcher.get_top_items"
+    allow_world_effect: []
+  # morning_brief.py:89 vienna-life.vienna_life [operation=life_brief] (marked readonly in overrides below)
+  "flow:morning_brief":
+    allow:
+      - "vienna-life.vienna_life[operation=life_brief]"
+    allow_world_effect: []
+  # weekly_report_pdf.py:56 libreoffice.libreoffice [operation=merge], weekly_report_pdf.py:86 libreoffice.libreoffice [operation=convert]; the flow exists to render its own report PDF. Its run_fleet_pulse sub-call adds no fleet_call sites.
+  "flow:weekly_report_pdf":
+    allow: []
+    allow_world_effect:
+      - "libreoffice.libreoffice[operation=merge]"
+      - "libreoffice.libreoffice[operation=convert]"
+  # board_pack.py:105 libreoffice.libreoffice [operation=merge]; the flow exists to render its own board pack PDF.
+  "flow:board_pack":
+    allow: []
+    allow_world_effect:
+      - "libreoffice.libreoffice[operation=merge]"
+  # artifact_pack.py:71 libreoffice.libreoffice [operation=merge]; the flow exists to render its own artifact pack PDF.
+  "flow:artifact_pack":
+    allow: []
+    allow_world_effect:
+      - "libreoffice.libreoffice[operation=merge]"
+  # devices_watch: no direct fleet_call sites. Indirect aiwatcher ingest (devices_watch.py:379) and urgent alert (devices_watch.py:369) calls are left out (would_ask).
+  "flow:devices_watch":
+    allow: []
+    allow_world_effect: []
+  # scribe_watch: no fleet_call sites today.
+  "flow:scribe_watch":
+    allow: []
+    allow_world_effect: []
+  # surveillance_watch: no fleet_call sites today.
+  "flow:surveillance_watch":
+    allow: []
+    allow_world_effect: []
+  # check_email.py:125 email.check_inbox
+  "flow:check_email":
+    allow:
+      - "email.check_inbox"
+    allow_world_effect: []
+  # gpu_vram_watch (pc_supervision_watch.py): no fleet_call sites today.
+  "flow:gpu_vram_watch":
+    allow: []
+    allow_world_effect: []
+  # workflow_health_watch (pc_supervision_watch.py): no fleet_call sites today.
+  "flow:workflow_health_watch":
+    allow: []
+    allow_world_effect: []
+  # task_backlog_watch (pc_supervision_watch.py): no fleet_call sites today.
+  "flow:task_backlog_watch":
+    allow: []
+    allow_world_effect: []
+  # disk_watch (pc_supervision_watch.py): no fleet_call sites today.
+  "flow:disk_watch":
+    allow: []
+    allow_world_effect: []
+  # contribution_dogfood (contribution_watch.py): no fleet_call sites today; it calls fritz_contribute and SMTP directly.
+  "flow:contribution_dogfood":
+    allow: []
+    allow_world_effect: []
+  # router: LLM-routed tasks, agentic_loop.py:170 fleet_call_tool. Read-only tools named in the router prompt (agentic_loop.py:145-155) only. email-mcp resolves to the canonical server "email".
+  "router":
+    allow:
+      - "arxiv.search_papers"
+      - "arxiv.get_paper_details"
+      - "arxiv.fetch_full_text"
+      - "email.list_emails"
+      - "email.search_emails"
+    allow_world_effect: []
+overrides:
+  readonly:
+    - "vienna-life.vienna_life[operation=life_brief]"
