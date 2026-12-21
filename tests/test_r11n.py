@@ -183,7 +183,7 @@ def test_command_invariant_success(tmp_path: Path):
 
 
 def test_command_invariant_failure(tmp_path: Path):
-    inv = CommandInvariant(command="python -c \"import sys; sys.exit(42)\"", name="test_fail")
+    inv = CommandInvariant(command='python -c "import sys; sys.exit(42)"', name="test_fail")
     res = inv.evaluate(tmp_path)
     assert not res.is_satisfied
     assert "rc=42" in res.actual_state

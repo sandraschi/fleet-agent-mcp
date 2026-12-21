@@ -117,20 +117,14 @@ def format_fleet_pulse_report(
         alias = server.get("alias", "?")
         err = server.get("error")
         suffix = f" - {err[:80]}" if err and not server.get("online") else ""
-        lines.append(
-            f"- `{alias}`: **{mark}** ({server.get('tool_count', 0)} tools){suffix}"
-        )
+        lines.append(f"- `{alias}`: **{mark}** ({server.get('tool_count', 0)} tools){suffix}")
     lines.append("")
     on_demand_up_names = [s.get("alias", "?") for s in on_demand if s.get("online")]
     lines.append(
         f"On-demand (stdio, expected down unless a session needs them):"
         f" {on_demand_online}/{len(on_demand)} up"
         + (f" - up: {', '.join(on_demand_up_names)}" if on_demand_up_names else "")
-        + (
-            f" - down: {', '.join(on_demand_down_names)}"
-            if on_demand_down_names
-            else " - all up"
-        )
+        + (f" - down: {', '.join(on_demand_down_names)}" if on_demand_down_names else " - all up")
     )
     lines.append("")
 

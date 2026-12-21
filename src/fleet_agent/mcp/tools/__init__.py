@@ -24,10 +24,10 @@ from . import (
     memory,
     notify,
     pulse,
+    r11n,
     scripts,
     surveil,
     teleport,
-    r11n,
     voice,
 )
 

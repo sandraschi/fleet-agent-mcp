@@ -146,9 +146,7 @@ def claim_lease(
         )
 
     if not force_stale and existing is not None and existing.is_expired:
-        raise LeaseContentionError(
-            f"Stale lease exists for {existing.task_id}; force_stale=False"
-        )
+        raise LeaseContentionError(f"Stale lease exists for {existing.task_id}; force_stale=False")
 
     # Stale or corrupted lease: write atomically via temp file replace
     tmp_path = r11n_dir / f"claim.{worker_id}.tmp"

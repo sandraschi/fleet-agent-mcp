@@ -342,8 +342,7 @@ async def run_devices_watch(*, deliver: bool = True) -> dict[str, Any]:
             title = f"Devices Alert - {len(reminder_incidents)} still open"
         elif reminder_incidents:
             title = (
-                f"Devices Alert - {len(new_incidents)} new,"
-                f" {len(reminder_incidents)} still open"
+                f"Devices Alert - {len(new_incidents)} new, {len(reminder_incidents)} still open"
             )
         if critical_new:
             title = f"[URGENT] Devices - {len(critical_new)} critical"
