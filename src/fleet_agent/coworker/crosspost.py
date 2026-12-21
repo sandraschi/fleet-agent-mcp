@@ -44,6 +44,7 @@ DEFAULT_NOTEBOOKS_DB = Path("D:/Dev/repos/vla-mcp/data/notebooks/notebooks.sqlit
 
 _SECRET_PATTERNS = [
     re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b"),
+    re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"),  # GitHub tokens
     re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{16,}\b", re.IGNORECASE),
     re.compile(r"\b(token|apikey|api_key|password|passwd|secret|auth)\s*[=:]\s*\S+", re.IGNORECASE),
     re.compile(r"\b[A-Za-z0-9]{32,64}\b"),  # long opaque blobs (tokens, hashes)
@@ -67,7 +68,7 @@ def _load_budget() -> dict[str, Any]:
             return json.loads(_budget_file.read_text(encoding="utf-8"))
         except Exception:
             pass
-    return {"work": {}, "thoughts": {}, "alerts": {}}
+    return {"work": {}, "thoughts": {}, "alerts": {}, "approvals": {}}
 
 
 def _save_budget(data: dict[str, Any]) -> None:
@@ -82,15 +83,17 @@ def _budget_check(target: str, agent: str, task_id: str | None) -> tuple[bool, s
         now = datetime.now(UTC).isoformat()
         if target == "work":
             key = f"{agent}:{task_id or 'untracked'}"
-            posts = data["work"].get(key, [])
+            posts = data.setdefault("work", {}).get(key, [])
             if len(posts) >= 2:
                 return False, "work budget exceeded (max 2 per task: start + end)"
             posts.append(now)
             data["work"][key] = posts
         else:
             key = f"{agent}:{target}"
-            stamps = [s for s in data[target].get(key, []) if _age_minutes(s, now) < 60]
-            cap = 1 if target == "thoughts" else 10
+            stamps = [
+                s for s in data.setdefault(target, {}).get(key, []) if _age_minutes(s, now) < 60
+            ]
+            cap = {"thoughts": 1, "approvals": 20}.get(target, 10)
             if len(stamps) >= cap:
                 return False, f"{target} budget exceeded (max {cap}/h)"
             stamps.append(now)
