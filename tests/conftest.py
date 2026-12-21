@@ -28,3 +28,13 @@ def _isolated_fleet_agent_db(tmp_path, monkeypatch):
     yield
     store_mod._store = None
     sm_mod._state_machine = None
+
+
+@pytest.fixture(autouse=True)
+def _isolated_ledger(tmp_path):
+    """Point the movement ledger at a per-test temp file."""
+    from fleet_agent.ceiling import ledger as ledger_mod
+
+    ledger_mod.reset_ledger_for_tests(tmp_path / "ledger" / "movements.jsonl")
+    yield
+    ledger_mod._ledger = None
