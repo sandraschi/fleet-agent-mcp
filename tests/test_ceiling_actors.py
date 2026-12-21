@@ -102,7 +102,71 @@ async def test_script_run_actor_is_script_unless_webapp(monkeypatch):
     await script_run(script_id=sid)
     with acting_as("webapp"):
         await script_run(script_id=sid)
-    assert seen == [f"script:{sid}", "webapp"]
+    with acting_as("mcp-client:x"):
+        await script_run(script_id=sid)
+    assert seen == [f"script:{sid}", "webapp", "mcp-client:x"]
+
+
+def _mcp_call_script() -> str:
+    script = get_store().script_create(
+        "s", json.dumps({"server": "arxiv", "tool": "x", "params": {}}), "mcp_call"
+    )
+    return script["id"]
+
+
+async def test_tick_script_branch_actor_is_script(monkeypatch):
+    from fleet_agent.engine.agentic_loop import _handle_task_tick
+
+    seen: list[str] = []
+
+    async def fake_call(server, tool, arguments=None):
+        seen.append(current_actor())
+        return {"success": True, "data": {}}
+
+    monkeypatch.setattr(fleet_bridge, "fleet_call_tool", fake_call)
+    sid = _mcp_call_script()
+    store = get_store()
+    item = store.todo_add("run my script")
+    item["metadata"] = {"script_id": sid}
+    store.todo_upsert(item)
+    await _handle_task_tick()
+    assert seen == [f"script:{sid}"]
+    assert store.todo_get(item["id"])["status"] == "done"
+
+
+async def test_tick_script_branch_hold_parks_task(monkeypatch):
+    from fleet_agent.engine.agentic_loop import _handle_task_tick
+
+    monkeypatch.setattr(fleet_bridge, "check_call", _asking_guard("A3"))
+    sid = _mcp_call_script()
+    store = get_store()
+    item = store.todo_add("run my script")
+    item["metadata"] = {"script_id": sid}
+    store.todo_upsert(item)
+    await _handle_task_tick()
+    row = store.todo_get(item["id"])
+    assert row["status"] == "awaiting_approval"
+    assert row["metadata"]["approval_id"] == "A3"
+    assert "attempt" not in row["metadata"]
+
+
+async def test_non_held_failure_increments_attempt_and_fails_at_three(monkeypatch):
+    from fleet_agent.engine.agentic_loop import _handle_task_tick
+
+    monkeypatch.setattr(
+        "fleet_agent.llm_client.chat_completion", AsyncMock(return_value="not json")
+    )
+    store = get_store()
+    item = store.todo_add("unroutable thing")
+    await _handle_task_tick()
+    row = store.todo_get(item["id"])
+    assert row["status"] == "pending"
+    assert row["metadata"]["attempt"] == 1
+    await _handle_task_tick()
+    await _handle_task_tick()
+    row = store.todo_get(item["id"])
+    assert row["status"] == "failed"
+    assert row["metadata"]["attempt"] == 3
 
 
 async def test_keyword_dispatch_calls_in_process(monkeypatch):

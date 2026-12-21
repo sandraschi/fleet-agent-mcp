@@ -13,7 +13,7 @@ from typing import Annotated, Any
 from fastmcp import Context
 from pydantic import Field
 
-from ...ceiling.context import acting_as, current_actor, is_interactive
+from ...ceiling.context import acting_as, call_actor
 from ...engine.sqlite_store import get_store
 from ..registry import mcp
 
@@ -146,9 +146,7 @@ async def script_run(
     ## Examples
     script_run("a1b2c3d4")
     """
-    actor_scope = (
-        nullcontext() if is_interactive(current_actor()) else acting_as(f"script:{script_id}")
-    )
+    actor_scope = acting_as(f"script:{script_id}") if call_actor.get() is None else nullcontext()
     with actor_scope:
         return await _script_run_body(script_id, args)
 
