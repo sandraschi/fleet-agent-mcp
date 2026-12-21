@@ -246,6 +246,46 @@ async def api_tasks_list(request: Request) -> JSONResponse:
     return JSONResponse(r)
 
 
+def _bad_request(message: str) -> JSONResponse:
+    return JSONResponse({"success": False, "message": message}, status_code=400)
+
+
+def _int_param(request: Request, name: str, default: int | None, lo: int, hi: int) -> int | None:
+    """Parse an optional integer query param, clamped to lo..hi. Raises ValueError."""
+    raw = request.query_params.get(name)
+    if raw is None or raw == "":
+        return default
+    return max(lo, min(hi, int(raw)))
+
+
+async def api_approvals_list(request: Request) -> JSONResponse:
+    status = request.query_params.get("status", "pending")
+    if status not in ("pending", "all"):
+        return _bad_request("status must be 'pending' or 'all'")
+    try:
+        limit = _int_param(request, "limit", 50, 1, 500)
+    except ValueError:
+        return _bad_request("limit must be an integer")
+    from .ceiling.approvals import get_approval_store
+
+    rows = await asyncio.to_thread(
+        get_approval_store().list, None if status == "all" else "pending", limit
+    )
+    return JSONResponse({"success": True, "approvals": rows})
+
+
+async def api_ledger_list(request: Request) -> JSONResponse:
+    try:
+        since_seq = _int_param(request, "since_seq", None, 0, 2**62)
+        limit = _int_param(request, "limit", 200, 1, 1000)
+    except ValueError:
+        return _bad_request("since_seq and limit must be integers")
+    from .ceiling.ledger import get_ledger
+
+    entries, last_seq = await asyncio.to_thread(get_ledger().read_since, since_seq, limit)
+    return JSONResponse({"success": True, "entries": entries, "last_seq": last_seq})
+
+
 async def api_tasks_add(request: Request) -> JSONResponse:
     body = await request.json()
     r = await _call_tool(
@@ -730,6 +770,8 @@ def build_app() -> Starlette:
             Route("/api/tasks", endpoint=api_tasks_add, methods=["POST"]),
             Route("/api/tasks/complete", endpoint=api_tasks_complete, methods=["POST"]),
             Route("/api/tasks/delete", endpoint=api_tasks_delete, methods=["POST"]),
+            Route("/api/approvals", endpoint=api_approvals_list, methods=["GET"]),
+            Route("/api/ledger", endpoint=api_ledger_list, methods=["GET"]),
             Route("/api/workflows", endpoint=api_workflows_list),
             Route("/api/voice/intent", endpoint=api_voice_intent, methods=["POST"]),
             Route("/api/scripts", endpoint=api_scripts_list),
