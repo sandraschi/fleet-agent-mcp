@@ -32,3 +32,14 @@ def test_no_bare_wildcard_in_world_effect():
     for actor, entry in _actors().items():
         for pattern in entry.get("allow_world_effect") or []:
             assert pattern.strip() != "*", actor
+
+
+def test_ceiling_mode_typo_fails_at_startup():
+    import pytest
+    from pydantic import ValidationError
+
+    from fleet_agent.config import Settings
+
+    with pytest.raises(ValidationError):
+        Settings(ceiling_mode="enforced")
+    assert Settings(ceiling_mode="enforce").ceiling_mode == "enforce"

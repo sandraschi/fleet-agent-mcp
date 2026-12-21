@@ -340,3 +340,71 @@ async def test_mcp_client_actor_does_not_override_set_actor():
     with start_run("flow:inner"):
         await mcp.call_tool("fleet_call_tool", {"server": "nonexistent", "tool": "x"})
     assert _entries()[0]["actor"] == "flow:inner"
+
+
+# --- guard containment (final review) -------------------------------------------------
+
+
+async def test_observe_guard_error_lets_call_proceed(client_calls, annotations, monkeypatch):
+    from fleet_agent.ceiling.policy import CeilingPolicy
+
+    def boom(self, *a, **k):
+        raise RuntimeError("policy exploded")
+
+    monkeypatch.setattr(CeilingPolicy, "evaluate", boom)
+    with start_run("flow:test"):
+        out = await fleet_bridge.fleet_call_tool(server="email", tool="send_email", arguments={})
+    assert out["success"] is True
+    assert len(client_calls.calls) == 1
+
+
+async def test_enforce_guard_error_refuses_without_dispatch(client_calls, annotations, monkeypatch):
+    from fleet_agent.ceiling.policy import CeilingPolicy
+
+    _enforce(monkeypatch)
+
+    def boom(self, *a, **k):
+        raise RuntimeError("policy exploded")
+
+    monkeypatch.setattr(CeilingPolicy, "evaluate", boom)
+    with start_run("flow:test"):
+        out = await fleet_bridge.fleet_call_tool(server="email", tool="send_email", arguments={})
+    assert out["success"] is False
+    assert out["reason"] == "guard_error"
+    assert client_calls.calls == []
+    refused = [e for e in _entries() if e["kind"] == "call_refused"]
+    assert refused and refused[0]["reason"] == "guard_error"
+
+
+async def test_enforce_classify_error_refuses(client_calls, annotations, monkeypatch):
+    _enforce(monkeypatch)
+
+    async def boom(*a, **k):
+        raise RuntimeError("classify exploded")
+
+    monkeypatch.setattr(classify, "is_world_effect", boom)
+    with start_run("flow:test"):
+        out = await fleet_bridge.fleet_call_tool(server="email", tool="send_email", arguments={})
+    assert out["reason"] == "guard_error"
+    assert client_calls.calls == []
+
+
+async def test_non_oserror_ledger_failure_does_not_fail_completed_call(
+    client_calls, annotations, monkeypatch
+):
+    def boom(*a, **k):
+        raise ValueError("not an OSError")
+
+    monkeypatch.setattr(get_ledger(), "append", boom)
+    with start_run("flow:test"):
+        out = await fleet_bridge.fleet_call_tool(server="email", tool="send_email", arguments={})
+    assert out["success"] is True
+    assert len(client_calls.calls) == 1
+
+
+async def test_string_arguments_return_failure_dict(client_calls, annotations):
+    out = await fleet_bridge.fleet_call_tool(server="email", tool="send_email", arguments="q")
+    assert out["success"] is False
+    assert "dict" in out["message"]
+    assert client_calls.calls == []
+    assert _entries() == []
