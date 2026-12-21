@@ -467,6 +467,23 @@ async def _maintenance_tick() -> None:
     pending_count = sum(1 for t in tasks if t.get("status") == "pending")
     logs.add("info", f"Maintenance: {pending_count} pending, {len(stale)} stale", "agentic")
 
+    from ..config import settings
+
+    if settings.approval_poll_enabled:
+        try:
+            from ..ceiling import approvals
+
+            res = await approvals.poll_approvals()
+            if res.get("decided") or res.get("expired"):
+                logs.add(
+                    "info",
+                    f"Approvals: {res.get('decided', 0)} decided, {res.get('expired', 0)} expired",
+                    "agentic",
+                )
+        except Exception:
+            logger.exception("Approval poll failed")
+            logs.add("error", "Approval poll failed", "agentic")
+
 
 async def _agentic_loop() -> None:
     """Main autonomous agent loop."""

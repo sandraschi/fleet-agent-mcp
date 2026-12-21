@@ -15,8 +15,12 @@ class RunState:
 
 @dataclass
 class ApprovalToken:
+    """One-shot admission for exactly one stored call (server, tool and args hash)."""
+
     approval_id: str
     args_sha256: str
+    server: str
+    tool: str
     used: bool = False
 
 

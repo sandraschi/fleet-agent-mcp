@@ -218,7 +218,7 @@ async def test_approval_token_admits_once_matching_hash_only(
     _enforce(monkeypatch)
     args = {"to": "a@b.c"}
     with start_run("flow:test"):
-        tok = approval_token.set(ApprovalToken("A5", args_sha256(args)))
+        tok = approval_token.set(ApprovalToken("A5", args_sha256(args), "email", "send_email"))
         try:
             first = await fleet_bridge.fleet_call_tool(
                 server="email", tool="send_email", arguments=args
@@ -234,7 +234,9 @@ async def test_approval_token_admits_once_matching_hash_only(
     admitted = [e for e in _entries() if e["kind"] == "call_admitted"]
     assert len(admitted) == 1 and admitted[0]["approval_id"] == "A5"
 
-    other = approval_token.set(ApprovalToken("A6", args_sha256({"to": "other"})))
+    other = approval_token.set(
+        ApprovalToken("A6", args_sha256({"to": "other"}), "email", "send_email")
+    )
     try:
         with start_run("flow:test"):
             third = await fleet_bridge.fleet_call_tool(
@@ -244,6 +246,31 @@ async def test_approval_token_admits_once_matching_hash_only(
         approval_token.reset(other)
     assert third["status"] == "awaiting_approval"
     assert len(client_calls.calls) == 1
+
+
+async def test_approval_token_does_not_admit_other_tool_or_server_with_same_args(
+    client_calls, annotations, approval_mock, monkeypatch
+):
+    _enforce(monkeypatch)
+    args = {"to": "a@b.c"}
+    tok = approval_token.set(ApprovalToken("A5", args_sha256(args), "email", "send_email"))
+    try:
+        with start_run("flow:test"):
+            other_tool = await fleet_bridge.fleet_call_tool(
+                server="email", tool="delete_email", arguments=args
+            )
+        with start_run("flow:test"):
+            other_server = await fleet_bridge.fleet_call_tool(
+                server="arxiv", tool="send_email", arguments=args
+            )
+        token = approval_token.get()
+    finally:
+        approval_token.reset(tok)
+    assert other_tool["status"] == "awaiting_approval"
+    assert other_server["status"] == "awaiting_approval"
+    assert token is not None and token.used is False
+    assert client_calls.calls == []
+    assert not [e for e in _entries() if e.get("approval_id") == "A5"]
 
 
 async def test_ledger_never_contains_argument_values(

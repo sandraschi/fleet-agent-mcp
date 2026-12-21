@@ -62,7 +62,13 @@ async def check_call(
     actor = base["actor"]
 
     token = approval_token.get()
-    if token is not None and not token.used and token.args_sha256 == base["args_sha256"]:
+    if (
+        token is not None
+        and not token.used
+        and token.server == server
+        and token.tool == tool
+        and token.args_sha256 == base["args_sha256"]
+    ):
         token.used = True
         await asyncio.to_thread(
             _append, "call_admitted", **base, approval_id=token.approval_id, reason="approved"
