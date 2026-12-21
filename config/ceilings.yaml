@@ -1,0 +1,9 @@
+# Tool ceilings for Fritz. Edited by hand and by "allow A<n>" replies. Spec: docs/superpowers/specs/2026-12-21-tool-ceiling-ledger-approvals-design.md
+version: 1
+defaults:
+  approval_ttl_hours: 12
+actors:
+  "flow:*":
+    allow: []
+    allow_world_effect: []
+overrides: {}

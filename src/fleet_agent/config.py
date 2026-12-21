@@ -70,7 +70,14 @@ class Settings(BaseSettings):
         "work": "1538243264300196031",
         "thoughts": "1538243282759454751",
         "alerts": "1538243284554743861",
+        "approvals": "",  # empty until #sfb-approvals exists; empty disables posting
     }
+
+    # Tool ceilings (observe = log only; enforce = hold unattended calls for approval)
+    ceiling_mode: str = "observe"
+    ceilings_path: Path = Path(__file__).resolve().parent.parent.parent / "config" / "ceilings.yaml"
+    discord_operator_user_id: str = ""
+    approval_poll_enabled: bool = True
     vla_notebooks_db: str = "D:/Dev/repos/vla-mcp/data/notebooks/notebooks.sqlite3"
 
     # Speech-mcp REST (P5 voice loop): TTS via /api/v1/tts (provider windows = SAPI5)
