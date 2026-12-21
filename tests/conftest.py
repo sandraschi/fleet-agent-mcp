@@ -41,3 +41,21 @@ def _isolated_ledger(tmp_path):
     yield
     ledger_mod._ledger = None
     approvals_mod.reset_approval_store_for_tests()
+
+
+@pytest.fixture(autouse=True)
+def _isolated_ceilings(tmp_path, monkeypatch):
+    """Per-test ceilings file (valid, empty actors), observe mode, fresh caches."""
+    from fleet_agent import config as config_mod
+    from fleet_agent.ceiling.classify import clear_annotation_cache
+    from fleet_agent.ceiling.policy import reset_policy_cache
+
+    path = tmp_path / "ceilings.yaml"
+    path.write_text("version: 1\nactors: {}\n", encoding="utf-8")
+    monkeypatch.setattr(config_mod.settings, "ceilings_path", path)
+    monkeypatch.setattr(config_mod.settings, "ceiling_mode", "observe")
+    reset_policy_cache()
+    clear_annotation_cache()
+    yield
+    reset_policy_cache()
+    clear_annotation_cache()

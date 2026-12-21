@@ -8,6 +8,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
+from .mcp.local_call import call_local_tool
 from .voice_registry import load_registry, resolve_entity
 
 logger = logging.getLogger("fleet_agent.voice_router")
@@ -121,7 +122,7 @@ async def route_voice_intent(
     if server in ("fleet-agent", "self"):
         # Local tools (dev_ops, pulse_add, fritz_voice_agent, ...) run
         # in-process - no HTTP round trip to our own /mcp endpoint.
-        result = await _call_local_tool(tool, args)
+        result = await call_local_tool(tool, args)
     else:
         result = await fleet_call_tool(server=server, tool=tool, arguments=args)
     ts = timestamp or datetime.now(UTC).isoformat()
@@ -173,26 +174,3 @@ def _bridge_summary(result: dict[str, Any]) -> str:
         if cleaned:
             return cleaned[:200]
     return ""
-
-
-async def _call_local_tool(tool: str, args: dict[str, Any]) -> dict[str, Any]:
-    """Call a fleet-agent tool in-process and normalize the result dict."""
-    from .mcp.registry import mcp
-
-    try:
-        local = await mcp.call_tool(tool, args)
-        for block in getattr(local, "content", []):
-            text = getattr(block, "text", None)
-            if text is None:
-                continue
-            if isinstance(text, dict):
-                return text
-            try:
-                payload = json.loads(text)
-            except (json.JSONDecodeError, TypeError):
-                payload = {"text": text}
-            return payload if isinstance(payload, dict) else {"text": str(payload)}
-        return {"success": False, "message": f"Local tool '{tool}' returned no content"}
-    except Exception as exc:
-        logger.error("Local voice tool '%s' failed: %s", tool, exc)
-        return {"success": False, "message": f"Local tool '{tool}' failed: {exc}"}

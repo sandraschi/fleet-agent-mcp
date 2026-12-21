@@ -14,6 +14,7 @@ mcp-federation-hub bridge (fleet_hub_url) is the canonical registry and is
 refreshed by fleet_refresh_from_hub() (hub entries win on alias conflict).
 """
 
+import asyncio
 import logging
 from typing import Annotated, Any
 
@@ -22,7 +23,9 @@ from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 from pydantic import Field
 
+from ...ceiling.guard import check_call, record_result
 from ...config import settings
+from ..local_call import call_local_tool
 from ..registry import mcp
 
 logger = logging.getLogger("fleet_agent.tools.fleet_bridge")
@@ -464,26 +467,46 @@ async def fleet_call_tool(
     fleet_call_tool(server="opencode", tool="opencode_get_project")
     fleet_call_tool(server="docs", tool="search_docs", arguments={"query": "FastMCP tools"})
     """
-    # Resolve server alias to URL
+    args = arguments or {}
+
+    # Resolve server alias to URL. A raw URL is reachable (known) but is its
+    # own ledger "server"; the policy refuses it for unattended actors.
+    raw_url = server.startswith("http")
     server_url = server
-    if not server.startswith("http"):
+    canonical = server
+    info: dict[str, Any] | None = None
+    if not raw_url:
         canonical = _resolve_alias(server)
         info = _all_servers().get(canonical)
-        if not info:
-            known = sorted(
-                set(_all_servers().keys())
-                | set(FLEET_SERVER_ALIASES.keys())
-                | set(_hub_aliases.keys())
-            )
-            return {
-                "success": False,
-                "message": f"Unknown server alias '{server}'. Known: {', '.join(known)}",
-                "data": {},
-            }
+    known_server = raw_url or info is not None
+
+    blocked = await check_call(canonical, tool, args, known_server=known_server, raw_url=raw_url)
+    if blocked is not None:
+        return blocked
+
+    if not known_server:
+        known = sorted(
+            set(_all_servers().keys()) | set(FLEET_SERVER_ALIASES.keys()) | set(_hub_aliases.keys())
+        )
+        return {
+            "success": False,
+            "message": f"Unknown server alias '{server}'. Known: {', '.join(known)}",
+            "data": {},
+        }
+    if info is not None:
         server_url = info["url"]
         server = canonical
 
-    args = arguments or {}
+    if server == "fleet-agent":
+        # Loopback: run in-process so the caller's actor survives (no HTTP hop).
+        payload = await call_local_tool(tool, args)
+        ok = bool(payload.get("success", True))
+        await asyncio.to_thread(record_result, server, tool, args, ok)
+        return {
+            "success": ok,
+            "message": f"Called {tool} on {server} (in-process)",
+            "data": payload,
+        }
 
     try:
         async with await _get_client(server_url) as client:
@@ -499,24 +522,26 @@ async def fleet_call_tool(
                 block_data = getattr(block, "data", None)
                 if block_data is not None:
                     content_parts.append(str(block_data))
-
-            return {
-                "success": not result.is_error,
-                "message": f"Called {tool} on {server}",
-                "data": {
-                    "server": server,
-                    "tool": tool,
-                    "content": content_parts,
-                    "is_error": result.is_error,
-                },
-            }
     except Exception as e:
         logger.error("fleet_call_tool failed for %s/%s: %s", server, tool, e)
+        await asyncio.to_thread(record_result, server, tool, args, False)
         return {
             "success": False,
             "message": f"Failed to call {tool} on {server}: {e}",
             "data": {},
         }
+
+    await asyncio.to_thread(record_result, server, tool, args, not result.is_error)
+    return {
+        "success": not result.is_error,
+        "message": f"Called {tool} on {server}",
+        "data": {
+            "server": server,
+            "tool": tool,
+            "content": content_parts,
+            "is_error": result.is_error,
+        },
+    }
 
 
 @mcp.tool(version="0.1.0")
