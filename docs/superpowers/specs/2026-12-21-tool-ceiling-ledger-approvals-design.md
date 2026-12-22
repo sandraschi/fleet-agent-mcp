@@ -222,7 +222,7 @@ Flow:
    `[Fritz] Approval A17: flow morning_brief wants email-mcp.send_email (world effect, not in ceiling). Args: to=bob@..., subject="Weekly ..." (summary). Reply "approve A17" or "deny A17" within 12h.`
    The argument summary is built by the crosspost sanitizer (secrets stripped,
    values truncated to 60 chars).
-4. Each maintenance tick polls the approvals channel for messages after the last
+4. A timer of its own (every 60 s) polls the approvals channel for messages after the last
    seen message id (persisted). A message counts only if:
    - its author id equals `settings.discord_operator_user_id`, and
    - its content matches `^\s*(approve|allow|deny)\s+(A\d+)\s*$` (case-insensitive), and
@@ -307,7 +307,8 @@ Builder calls (marked as such, Sandra may override):
 - Interactive actors ledgered but not gated in v1.
 - Default TTL 12 h; approvals budget 20/h.
 - Ledger as JSONL file rather than a SQLite table (mirrors Octopus, easy to tail).
-- Poll on the existing maintenance tick rather than a new loop.
+- Poll on a separate 60 s timer. (Changed 2026-12-22: the maintenance tick runs every 20 loop
+  ticks, which is 200 minutes at the configured 600 s interval.)
 
 - Rollout: `settings.ceiling_mode = observe|enforce`, shipping in `observe`
   (ledger records `would_ask` / `would_refuse`, nothing blocks, nothing is posted

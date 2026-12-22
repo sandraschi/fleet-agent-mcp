@@ -23,7 +23,10 @@ logger = logging.getLogger("fleet_agent.engine.agentic_loop")
 
 _HELD_STATUSES = ("held", "awaiting_approval")
 
+_APPROVAL_POLL_SECONDS = 60.0
+
 _AGENTIC_TASK: asyncio.Task | None = None
+_APPROVAL_TASK: asyncio.Task | None = None
 
 
 def _get_interval() -> int:
@@ -467,22 +470,25 @@ async def _maintenance_tick() -> None:
     pending_count = sum(1 for t in tasks if t.get("status") == "pending")
     logs.add("info", f"Maintenance: {pending_count} pending, {len(stale)} stale", "agentic")
 
+
+async def _approval_poll_loop() -> None:
+    """Apply approval replies every minute, independent of the agentic loop interval."""
+    from ..ceiling import approvals
     from ..config import settings
+    from ..log_store import get_log_store
 
-    if settings.approval_poll_enabled:
-        try:
-            from ..ceiling import approvals
-
-            res = await approvals.poll_approvals()
-            if res.get("decided") or res.get("expired"):
-                logs.add(
-                    "info",
-                    f"Approvals: {res.get('decided', 0)} decided, {res.get('expired', 0)} expired",
-                    "agentic",
-                )
-        except Exception:
-            logger.exception("Approval poll failed")
-            logs.add("error", "Approval poll failed", "agentic")
+    logs = get_log_store()
+    while True:
+        if settings.approval_poll_enabled:
+            try:
+                res = await approvals.poll_approvals()
+                if res.get("decided") or res.get("expired"):
+                    decided, expired = res.get("decided", 0), res.get("expired", 0)
+                    logs.add("info", f"Approvals: {decided} decided, {expired} expired", "agentic")
+            except Exception:
+                logger.exception("Approval poll failed")
+                logs.add("error", "Approval poll failed", "agentic")
+        await asyncio.sleep(_APPROVAL_POLL_SECONDS)
 
 
 async def _agentic_loop() -> None:
@@ -530,16 +536,21 @@ async def _agentic_loop() -> None:
 
 
 def start_agentic_loop() -> None:
-    """Start the autonomous agent loop as a background task."""
-    global _AGENTIC_TASK
+    """Start the autonomous agent loop and the approval poll as background tasks."""
+    global _AGENTIC_TASK, _APPROVAL_TASK
+    if _APPROVAL_TASK is None or _APPROVAL_TASK.done():
+        _APPROVAL_TASK = asyncio.create_task(_approval_poll_loop())
     if _AGENTIC_TASK is not None and not _AGENTIC_TASK.done():
         return
     _AGENTIC_TASK = asyncio.create_task(_agentic_loop())
 
 
 def stop_agentic_loop() -> None:
-    """Cancel the agentic loop."""
-    global _AGENTIC_TASK
+    """Cancel the agentic loop and the approval poll."""
+    global _AGENTIC_TASK, _APPROVAL_TASK
+    if _APPROVAL_TASK is not None:
+        _APPROVAL_TASK.cancel()
+        _APPROVAL_TASK = None
     if _AGENTIC_TASK is not None and not _AGENTIC_TASK.done():
         _AGENTIC_TASK.cancel()
         _AGENTIC_TASK = None

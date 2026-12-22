@@ -536,25 +536,3 @@ def test_poll_exports_reachable_from_approvals():
     assert ap.poll_approvals is approval_poll.poll_approvals
     assert ap.parse_reply is approval_poll.parse_reply
     assert ap.REPLY_RE is approval_poll.REPLY_RE
-
-
-# --- maintenance tick ----------------------------------------------------------------
-
-
-async def test_maintenance_tick_polls_and_swallows_errors(monkeypatch):
-    from fleet_agent.engine import agentic_loop
-
-    calls: list = []
-
-    async def boom(now=None):
-        calls.append(1)
-        raise RuntimeError("discord down")
-
-    monkeypatch.setattr(ap, "poll_approvals", boom)
-    monkeypatch.setattr(settings, "approval_poll_enabled", True)
-    await agentic_loop._maintenance_tick()
-    assert calls == [1]
-
-    monkeypatch.setattr(settings, "approval_poll_enabled", False)
-    await agentic_loop._maintenance_tick()
-    assert calls == [1]
