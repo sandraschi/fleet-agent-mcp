@@ -915,6 +915,7 @@ export function Tools() {
 			))}
 
 			{selected && (
+				// biome-ignore lint/a11y/noStaticElementInteractions: modal backdrop; click or Escape closes it, it is not a control.
 				<div
 					className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
 					onClick={() => setSelected(null)}
@@ -924,6 +925,7 @@ export function Tools() {
 					tabIndex={-1}
 				>
 					{/* biome-ignore lint/a11y/useKeyWithClickEvents: inner stopper only halts backdrop-close propagation — no user action to mirror for keyboard users. */}
+					{/* biome-ignore lint/a11y/noStaticElementInteractions: same inner stopper, not a control. */}
 					<div
 						className="bg-slate-900 border border-slate-700 rounded-xl p-6 max-w-2xl w-full mx-4 shadow-2xl max-h-[85vh] overflow-y-auto"
 						onClick={(e) => e.stopPropagation()}

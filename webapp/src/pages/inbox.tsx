@@ -1,6 +1,6 @@
-﻿import { API_BASE } from "@/lib/api";
-import { AlertCircle, Inbox as InboxIcon, RefreshCw, Send } from "lucide-react";
+﻿import { AlertCircle, Inbox as InboxIcon, RefreshCw, Send } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { API_BASE } from "@/lib/api";
 
 interface InboxMessage {
 	id?: string;

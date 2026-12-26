@@ -1,6 +1,6 @@
-﻿import { API_BASE } from "@/lib/api";
-import { Activity, AlertCircle, RefreshCw } from "lucide-react";
+﻿import { Activity, AlertCircle, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { API_BASE } from "@/lib/api";
 
 interface HealthData {
 	health: {
@@ -117,7 +117,11 @@ function StatCard({
 	label,
 	value,
 	sub,
-}: { label: string; value: string; sub?: string }) {
+}: {
+	label: string;
+	value: string;
+	sub?: string;
+}) {
 	return (
 		<div className="border border-slate-800 rounded-lg bg-slate-900/50 p-4">
 			<p className="text-xs text-slate-500 uppercase tracking-wider mb-1">

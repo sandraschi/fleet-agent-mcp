@@ -1,6 +1,6 @@
-﻿import { API_BASE } from "@/lib/api";
-import { AlertCircle, RefreshCw, Search, Sparkles } from "lucide-react";
+﻿import { AlertCircle, RefreshCw, Search, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { API_BASE } from "@/lib/api";
 
 interface Skill {
 	id: string;

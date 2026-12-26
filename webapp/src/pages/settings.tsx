@@ -1,5 +1,4 @@
-﻿import { API_BASE } from "@/lib/api";
-import {
+﻿import {
 	Check,
 	Eye,
 	EyeOff,
@@ -9,6 +8,7 @@ import {
 	X,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { API_BASE } from "@/lib/api";
 
 interface Settings {
 	provider: string;

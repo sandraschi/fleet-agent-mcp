@@ -1,5 +1,4 @@
-﻿import { API_BASE } from "@/lib/api";
-import {
+﻿import {
 	Activity,
 	AlertTriangle,
 	Info,
@@ -9,6 +8,7 @@ import {
 	XCircle,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { API_BASE } from "@/lib/api";
 
 interface LogEntry {
 	id: string;

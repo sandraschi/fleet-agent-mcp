@@ -1,6 +1,6 @@
-﻿import { API_BASE } from "@/lib/api";
-import { AlertCircle, Brain, RefreshCw, Search } from "lucide-react";
+﻿import { AlertCircle, Brain, RefreshCw, Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { API_BASE } from "@/lib/api";
 
 interface Card {
 	id: string;

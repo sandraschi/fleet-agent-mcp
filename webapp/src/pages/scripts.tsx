@@ -1,5 +1,4 @@
-﻿import { API_BASE } from "@/lib/api";
-import {
+﻿import {
 	AlertCircle,
 	Code,
 	Play,
@@ -9,6 +8,7 @@ import {
 	Zap,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { API_BASE } from "@/lib/api";
 
 interface Script {
 	id: string;

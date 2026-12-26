@@ -548,7 +548,6 @@ Settings: \`urgent_email_enabled\`, \`urgent_email_threshold\` (default 8.0)
 
 Full doc: \`docs/INTEL_REPORTS_HUB.md\``;
 
-
 const R11N = `# Stigmergic Swarm & Reconciliation (r11n)
 
 Decentralized multi-agent coordination mediated by the environment, backed by space-efficient WSL2 micro-sandboxes.
