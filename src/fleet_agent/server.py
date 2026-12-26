@@ -250,7 +250,7 @@ def _bad_request(message: str) -> JSONResponse:
     return JSONResponse({"success": False, "message": message}, status_code=400)
 
 
-def _int_param(request: Request, name: str, default: int | None, lo: int, hi: int) -> int | None:
+def _int_param[D: int | None](request: Request, name: str, default: D, lo: int, hi: int) -> int | D:
     """Parse an optional integer query param, clamped to lo..hi. Raises ValueError."""
     raw = request.query_params.get(name)
     if raw is None or raw == "":

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -217,6 +218,21 @@ async def test_approve_failed_call_marks_task_failed(env):
     assert get_store().todo_get("t1")["status"] == "failed"
     assert ap.get_approval_store().get(row["id"])["status"] == "executed"
     assert env.posts == [f"{row['id']} approved - executed (failed)."]
+
+
+@pytest.mark.parametrize("verb", ["approve", "allow"])
+@pytest.mark.parametrize("stored", ['{"to": "evil@b.c"}', "[1]", "null", "not json"])
+async def test_changed_stored_args_never_run_or_extend(env, verb, stored):
+    row = _row()
+    store = ap.get_approval_store()
+    with sqlite3.connect(store.db_path) as conn:
+        conn.execute("UPDATE pending_approvals SET args_json = ? WHERE id = ?", (stored, row["id"]))
+    _push(env, _msg(1, f"{verb} {row['id']}"))
+    await ap.poll_approvals()
+    assert env.calls == []
+    assert "approval_granted" in _kinds()
+    assert "ceiling_extended" not in _kinds()
+    assert "failed" in env.posts[-1]
 
 
 async def test_task_with_other_approval_id_untouched(env):

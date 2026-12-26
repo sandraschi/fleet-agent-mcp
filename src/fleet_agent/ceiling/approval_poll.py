@@ -228,18 +228,21 @@ async def _decide(
         _ledger, "approval_granted", **_row_fields(row), reason=verb, decided_by=author
     )
     try:
-        args = json.loads(row["args_json"])
+        stored = json.loads(row["args_json"])
     except ValueError:
-        args = None
-    valid_args = isinstance(args, dict) and args_sha256(args) == row["args_sha256"]
-    if not valid_args:
+        stored = None
+    # None means unusable: not a dict, or not the arguments that were approved.
+    args: dict[str, Any] | None = None
+    if isinstance(stored, dict) and args_sha256(stored) == row["args_sha256"]:
+        args = stored
+    if args is None:
         logger.warning("approval %s: stored args do not match their hash", approval_id)
-    if verb == "allow" and valid_args:
+    if verb == "allow" and args is not None:
         try:
             await _extend_ceiling(row, args)
         except Exception as exc:  # noqa: BLE001
             logger.warning("approval %s: ceiling extension failed: %s", approval_id, exc)
-    ok = await _execute(row, args) if valid_args else False
+    ok = await _execute(row, args) if args is not None else False
     await asyncio.to_thread(store.transition, approval_id, "approved", "executed")
     await _close_task_async(row["task_id"], approval_id, "done" if ok else "failed", None)
     await _confirm(f"{approval_id} approved - executed ({'ok' if ok else 'failed'}).")
