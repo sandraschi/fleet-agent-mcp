@@ -1,6 +1,6 @@
-﻿import { API_BASE } from "@/lib/api";
-import { Bot, Download, Send, Terminal, Trash2, User } from "lucide-react";
+﻿import { Bot, Download, Send, Terminal, Trash2, User } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { API_BASE } from "@/lib/api";
 
 interface Message {
 	id: string;

@@ -1,5 +1,4 @@
-﻿import { API_BASE } from "@/lib/api";
-import {
+﻿import {
 	ChevronDown,
 	ChevronRight,
 	ExternalLink,
@@ -11,6 +10,7 @@ import {
 	Sparkles,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { API_BASE } from "@/lib/api";
 
 interface Contribution {
 	id: string;

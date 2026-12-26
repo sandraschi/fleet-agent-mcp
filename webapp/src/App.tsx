@@ -1,3 +1,9 @@
+import {
+	Navigate,
+	Route,
+	BrowserRouter as Router,
+	Routes,
+} from "react-router-dom";
 import { AppLayout } from "@/components/layout/app-layout";
 import Automaton from "@/pages/Automaton";
 import { ChatPage } from "@/pages/chat";
@@ -14,12 +20,6 @@ import { SkillsPage } from "@/pages/skills";
 import { Status } from "@/pages/status";
 import { Tasks } from "@/pages/tasks";
 import { Tools } from "@/pages/tools";
-import {
-	Navigate,
-	Route,
-	BrowserRouter as Router,
-	Routes,
-} from "react-router-dom";
 
 function App() {
 	return (

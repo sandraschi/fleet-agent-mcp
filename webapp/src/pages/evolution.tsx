@@ -1,6 +1,6 @@
-﻿import { API_BASE } from "@/lib/api";
-import { AlertCircle, RefreshCw, TrendingUp } from "lucide-react";
+﻿import { AlertCircle, RefreshCw, TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { API_BASE } from "@/lib/api";
 
 interface EvoEntry {
 	id: string;

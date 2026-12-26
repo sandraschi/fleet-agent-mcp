@@ -1,6 +1,6 @@
+import { useEffect, useRef, useState } from "react";
 import { useZoom } from "@/lib/use-zoom";
 import { useConnection } from "@/store/connection";
-import { useEffect, useRef, useState } from "react";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 

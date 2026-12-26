@@ -1,4 +1,3 @@
-import { API_BASE } from "@/lib/api";
 import {
 	Activity,
 	Brain,
@@ -11,6 +10,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { API_BASE } from "@/lib/api";
 
 interface HealthData {
 	status: string;
@@ -204,7 +204,6 @@ export function Dashboard() {
 				</div>
 			)}
 
-			
 			{/* Stigmergic Swarm & r11n Hero Banner */}
 			<div className="border border-indigo-800/40 rounded-xl bg-gradient-to-r from-indigo-950/40 via-purple-950/20 to-slate-900/60 p-5 shadow-lg">
 				<div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -213,11 +212,18 @@ export function Dashboard() {
 							<span className="px-2 py-0.5 text-xs font-semibold rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
 								v0.3.0 Stigmergic Swarm
 							</span>
-							<span className="text-xs text-slate-400">WSL2 CoW Micro-Sandboxes Active</span>
+							<span className="text-xs text-slate-400">
+								WSL2 CoW Micro-Sandboxes Active
+							</span>
 						</div>
-						<h3 className="text-lg font-semibold text-white">Decentralized Invariant Reconciliation (r11n)</h3>
+						<h3 className="text-lg font-semibold text-white">
+							Decentralized Invariant Reconciliation (r11n)
+						</h3>
 						<p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
-							Local agents coordinate via filesystem pheromones (<code>.r11n/claim.json</code>) without central queue bottlenecks. Ephemeral workers run in space-efficient WSL2 micro-sandboxes with OverlayFS, sparse VHDX, and Git Worktrees (zero VM bloat).
+							Local agents coordinate via filesystem pheromones (
+							<code>.r11n/claim.json</code>) without central queue bottlenecks.
+							Ephemeral workers run in space-efficient WSL2 micro-sandboxes with
+							OverlayFS, sparse VHDX, and Git Worktrees (zero VM bloat).
 						</p>
 					</div>
 					<button
