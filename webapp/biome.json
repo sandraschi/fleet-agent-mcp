@@ -1,12 +1,23 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.x/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
 	"files": {
-		"ignore": ["node_modules", "dist", "build", "*.min.js"]
+		"includes": [
+			"**",
+			"!**/node_modules",
+			"!**/dist",
+			"!**/build",
+			"!**/*.min.js"
+		]
+	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
 	},
 	"linter": {
 		"enabled": true,
 		"rules": {
-			"recommended": true,
+			"preset": "recommended",
 			"style": {
 				"noNonNullAssertion": "off"
 			}
@@ -16,7 +27,5 @@
 		"enabled": true,
 		"indentStyle": "tab"
 	},
-	"organizeImports": {
-		"enabled": true
-	}
+	"assist": { "actions": { "source": { "organizeImports": "on" } } }
 }

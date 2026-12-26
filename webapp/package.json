@@ -10,7 +10,7 @@
 		"lint": "biome lint .",
 		"format": "biome format --write .",
 		"check": "biome check --write .",
-		"biome:ci": "biome check .",
+		"biome:ci": "biome ci .",
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
@@ -24,6 +24,7 @@
 		"zustand": "^5.0.0"
 	},
 	"devDependencies": {
+		"@biomejs/biome": "2.6.12",
 		"@playwright/test": "^1.64.0",
 		"@types/node": "^22.10.0",
 		"@types/react": "^18.3.31",
